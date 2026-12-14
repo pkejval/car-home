@@ -3,7 +3,6 @@ package cz.carhome;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.PackageManager;
-import android.graphics.Bitmap;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
@@ -19,17 +18,14 @@ final class MediaWatcher {
     static final class Info {
         final boolean access, playing;
         final String app, title, artist;
-        /** Cover art scaled to at most {@link #ART_PX}, or null. */
-        final Bitmap art;
-        Info(boolean access, boolean playing, String app, String title, String artist, Bitmap art) {
+        Info(boolean access, boolean playing, String app, String title, String artist) {
             this.access = access; this.playing = playing; this.app = app; this.title = title;
-            this.artist = artist; this.art = art;
+            this.artist = artist;
         }
     }
 
-    private static final int ART_PX = 192;
-    private static final Info NO_ACCESS = new Info(false, false, null, null, null, null);
-    private static final Info IDLE = new Info(true, false, null, null, null, null);
+    private static final Info NO_ACCESS = new Info(false, false, null, null, null);
+    private static final Info IDLE = new Info(true, false, null, null, null);
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static Context app;
@@ -105,21 +101,9 @@ final class MediaWatcher {
             info = new Info(true, state != null && state.getState() == PlaybackState.STATE_PLAYING,
                     label(controller.getPackageName()),
                     text(meta, MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE),
-                    text(meta, MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM_ARTIST),
-                    art(meta));
+                    text(meta, MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM_ARTIST));
         }
         notifyChange();
-    }
-
-    /** Players hand over full-size covers; keep only a thumbnail so the memory stays small. */
-    private static Bitmap art(MediaMetadata meta) {
-        if (meta == null) return null;
-        Bitmap art = meta.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
-        if (art == null) art = meta.getBitmap(MediaMetadata.METADATA_KEY_ART);
-        if (art == null) art = meta.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
-        if (art == null || Math.max(art.getWidth(), art.getHeight()) <= ART_PX) return art;
-        float scale = ART_PX / (float) Math.max(art.getWidth(), art.getHeight());
-        return Bitmap.createScaledBitmap(art, Math.round(art.getWidth() * scale), Math.round(art.getHeight() * scale), true);
     }
 
     private static void notifyChange() {

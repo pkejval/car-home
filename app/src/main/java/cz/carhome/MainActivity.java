@@ -5,7 +5,6 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
-import android.graphics.Outline;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -17,8 +16,6 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.ViewOutlineProvider;
-import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextClock;
@@ -47,8 +44,7 @@ public final class MainActivity extends Activity {
     private StageView stage;
     private SpeedView speed;
     private LinearLayout dock;
-    private ImageView mediaArt;
-    private TextView mediaNote, mediaApp, mediaTitle, mediaArtist, weatherGlyph, weatherTemp, weatherText;
+    private TextView mediaTitle, weatherGlyph, weatherTemp, weatherText;
     private IconButton playButton;
     private View dimmer;
     private float appliedBrightness = -1f;
@@ -92,7 +88,6 @@ public final class MainActivity extends Activity {
         Brightness.setOnChange(null);
         editing = false;
         dock.removeAllViews();
-        mediaArt.setImageDrawable(null);
         stage.release();
         super.onStop();
         // Not just hidden but gone: the window, its views and the graphics caches behind it are what
@@ -159,7 +154,11 @@ public final class MainActivity extends Activity {
         centre.addView(speed, new LinearLayout.LayoutParams(MATCH, 0, 1f));
         // The centre column sits between the dock and the clock column; shift the gauge to the middle of the screen.
         speed.setTranslationX(px(95));
-        centre.addView(buildMedia(), new LinearLayout.LayoutParams(MATCH, px(150)));
+        View media = buildMedia();
+        LinearLayout.LayoutParams mediaLp = new LinearLayout.LayoutParams(px(600), px(84));
+        mediaLp.gravity = Gravity.CENTER_HORIZONTAL;
+        centre.addView(media, mediaLp);
+        media.setTranslationX(px(95));
 
         row.addView(buildRight(), new LinearLayout.LayoutParams(px(300), MATCH));
 
@@ -170,47 +169,27 @@ public final class MainActivity extends Activity {
         stage.addView(dimmer, new ViewGroup.LayoutParams(MATCH, MATCH));
     }
 
+    /** Slim dark strip: play/pause on the near (left) edge and one line with the song or station. */
     private View buildMedia() {
         LinearLayout card = new LinearLayout(this);
         card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(px(18), px(14), px(14), px(14));
-        card.setBackground(flat(36, YELLOW));
-
-        // The display sits right of the driver, so the buttons go on the near (left) edge.
-        card.addView(control(IconButton.Kind.PREVIOUS, BLACK, 92, null, MediaWatcher::previous));
-        playButton = control(IconButton.Kind.PLAY, YELLOW, 108, BLACK, MediaWatcher::playPause);
-        card.addView(playButton);
-        card.addView(control(IconButton.Kind.NEXT, BLACK, 92, null, MediaWatcher::next));
-
-        LinearLayout texts = new LinearLayout(this);
-        texts.setOrientation(LinearLayout.VERTICAL);
-        texts.setPadding(px(22), 0, px(16), 0);
-        texts.setOnClickListener(v -> {
+        card.setPadding(px(10), px(8), px(30), px(8));
+        card.setBackground(flat(42, CARD));
+        card.setOnClickListener(v -> {
             if (!MediaWatcher.info().access) startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
         });
-        mediaApp = label(20, 0x99000000, Typeface.BOLD);
-        mediaApp.setLetterSpacing(0.12f);
-        mediaTitle = label(36, BLACK, Typeface.BOLD);
-        mediaArtist = label(24, 0xB3000000, Typeface.NORMAL);
-        texts.addView(mediaApp);
-        texts.addView(mediaTitle);
-        texts.addView(mediaArtist);
-        card.addView(texts, new LinearLayout.LayoutParams(0, WRAP, 1f));
 
-        FrameLayout art = new FrameLayout(this);
-        art.setBackground(flat(24, BLACK));
-        art.setClipToOutline(true);
-        art.setOutlineProvider(rounded(24));
-        mediaArt = new ImageView(this);
-        mediaArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        art.addView(mediaArt, new FrameLayout.LayoutParams(MATCH, MATCH));
-        mediaNote = label(60, YELLOW, Typeface.NORMAL);
-        mediaNote.setText("♪");
-        mediaNote.setGravity(Gravity.CENTER);
-        art.addView(mediaNote, new FrameLayout.LayoutParams(MATCH, MATCH));
-        card.addView(art, new LinearLayout.LayoutParams(px(108), px(108)));
+        playButton = control(IconButton.Kind.PLAY, BLACK, 68, YELLOW, MediaWatcher::playPause);
+        card.addView(playButton);
+
+        mediaTitle = label(28, Color.WHITE, Typeface.NORMAL);
+        mediaTitle.setSingleLine();
+        mediaTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        mediaTitle.setPadding(px(20), 0, 0, 0);
+        card.addView(mediaTitle, new LinearLayout.LayoutParams(0, WRAP, 1f));
         return card;
     }
+
     private IconButton control(IconButton.Kind kind, int color, int size, Integer circle, Runnable action) {
         IconButton button = new IconButton(this, kind, color);
         button.setOnClickListener(v -> action.run());
@@ -283,14 +262,6 @@ public final class MainActivity extends Activity {
     }
 
     private GradientDrawable flat(float radius, int color) { return Ui.flat(radius * u, color); }
-
-    private ViewOutlineProvider rounded(float radius) {
-        return new ViewOutlineProvider() {
-            @Override public void getOutline(View view, Outline outline) {
-                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius * u);
-            }
-        };
-    }
 
     // ---- state -----------------------------------------------------------------------------
 
@@ -374,21 +345,12 @@ public final class MainActivity extends Activity {
     }
     private void updateMedia() {
         MediaWatcher.Info info = MediaWatcher.info();
-        if (!info.access) {
-            mediaApp.setText("MÉDIA");
-            mediaTitle.setText("Povolit přístup k médiím");
-            mediaArtist.setText("Klepněte a zapněte Car Home");
-        } else if (info.title == null && info.app == null) {
-            mediaApp.setText("MÉDIA");
-            mediaTitle.setText("Nic nehraje");
-            mediaArtist.setText("");
-        } else {
-            mediaApp.setText(info.app == null ? "" : info.app.toUpperCase());
-            mediaTitle.setText(info.title == null ? "" : info.title);
-            mediaArtist.setText(info.artist == null ? "" : info.artist);
-        }
-        mediaArt.setImageBitmap(info.art);
-        mediaNote.setVisibility(info.art == null ? View.VISIBLE : View.GONE);
+        String line;
+        if (!info.access) line = "Povolit přístup k médiím";
+        else if (info.title == null && info.app == null) line = "Nic nehraje";
+        else if (info.title == null) line = info.app;
+        else line = info.artist == null ? info.title : info.title + "  ·  " + info.artist;
+        mediaTitle.setText(line);
         playButton.setKind(info.playing ? IconButton.Kind.PAUSE : IconButton.Kind.PLAY);
     }
 
