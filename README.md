@@ -13,6 +13,16 @@ Lehký launcher pro Android hlavní jednotku do auta (Nissan Juke 1.5 dCi 2015, 
 
 Jakmile jiná aplikace zabere obrazovku (mapy, YouTube Music…), launcher uvolní bitmapu pozadí, ikony, GPS i časovač počasí. Zůstane jen webový server a sledování médií (pár kB).
 
+## Jas den / noc
+
+Jas celé jednotky (i map ve fullscreenu) řídí třída `Brightness`, běží dokud žije proces, ne jen když je vidět launcher. V režimu **Auto** platí nejtmavší z:
+
+- **výška slunce** nad obzorem podle polohy z GPS (nebo uložené polohy): plynulý přechod od −6° (noc) do +6° (den), tedy zhruba hodinu kolem soumraku a svítání
+- **noční režim jednotky**, který většina jednotek přepíná s rozsvícením světel (vodič osvětlení)
+- `CarData.headlights`, které nastaví čtečka CAN, až bude
+
+Režim **Den** a **Noc** vše přepíše; volí se na webu spolu s minimálním jasem v noci (výchozí 15 %). Systémový jas lze měnit až po povolení „Změna nastavení systému“ (odkaz je v seznamu aplikací); bez něj se ztmaví jen launcher.
+
 ## Povolení na jednotce
 
 1. **Přístup k oznámením** pro Car Home (jinak Android nevydá název skladby): klepněte na kartu média na domovské obrazovce.

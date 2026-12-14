@@ -68,6 +68,12 @@ public final class AppDrawerActivity extends Activity {
         footer.append(addresses.isEmpty() ? "bez Wi-Fi" : TextUtils.join("  ", addresses));
         footer.append("   PIN ").append(Prefs.pin(this));
         root.addView(text(footer.toString(), 24, 0xFFB8BCC4, Gravity.START));
+        if (!Brightness.canWriteSystem(this)) {
+            TextView allow = text("Povolit řízení jasu celého systému (změna nastavení systému)", 24, 0xFFFFD60A, Gravity.START);
+            allow.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                    Uri.parse("package:" + getPackageName()))));
+            root.addView(allow);
+        }
         if (!Updater.canInstall(this)) {
             TextView allow = text("Povolit aktualizace z webu (instalace neznámých aplikací)", 24, 0xFFFFC400, Gravity.START);
             allow.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,

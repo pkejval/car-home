@@ -16,6 +16,9 @@ final class CarData {
     private static volatile float speedKmh = Float.NaN;
     private static volatile long speedAt;
 
+    /** Headlights on; set by a CAN reader, which dims the screen. Until one exists it stays false. */
+    static volatile boolean headlights;
+
     /** Additional readings in display order, e.g. "Chladivo" to "88 °C". */
     static final Map<String, String> extras = Collections.synchronizedMap(new LinkedHashMap<>());
 

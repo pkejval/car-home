@@ -54,6 +54,8 @@ public final class MainActivity extends Activity {
     private ImageView mediaArt;
     private TextView mediaNote, mediaApp, mediaTitle, mediaArtist, weatherGlyph, weatherTemp, weatherText;
     private IconButton playButton;
+    private View dimmer;
+    private float appliedBrightness = -1f;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -72,6 +74,9 @@ public final class MainActivity extends Activity {
         WebAdmin.start(this);
         MediaWatcher.start(this);
         MediaWatcher.setOnChange(this::updateMedia);
+        Brightness.start(this);
+        Brightness.setOnChange(this::applyBrightness);
+        applyBrightness();
         Gps.start(this);
         Weather.start(this, this::updateWeather);
         buildDock();
@@ -86,10 +91,31 @@ public final class MainActivity extends Activity {
         Weather.stop();
         Gps.stop();
         MediaWatcher.setOnChange(null);
+        Brightness.setOnChange(null);
         dock.removeAllViews();
         mediaArt.setImageDrawable(null);
         stage.release();
         super.onStop();
+    }
+
+    /** The unit may switch its night mode with the lights; this activity handles uiMode itself. */
+    @Override public void onConfigurationChanged(android.content.res.Configuration config) {
+        super.onConfigurationChanged(config);
+        Brightness.refresh();
+    }
+
+    /** Dims the dashboard itself and, without the system right, the window backlight. */
+    private void applyBrightness() {
+        float day = Brightness.day();
+        float key = Brightness.percent() + (Brightness.canWriteSystem(this) ? 1000f : 0f);
+        dimmer.setAlpha((1f - day) * 0.3f);
+        if (key == appliedBrightness) return;
+        appliedBrightness = key;
+        android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
+        lp.screenBrightness = Brightness.canWriteSystem(this)
+                ? android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                : Math.max(0.02f, Brightness.percent() / 100f);
+        getWindow().setAttributes(lp);
     }
 
     @Override public void onTrimMemory(int level) {
@@ -139,6 +165,12 @@ public final class MainActivity extends Activity {
         centre.addView(buildMedia(), new LinearLayout.LayoutParams(MATCH, px(136)));
 
         row.addView(buildRight(), new LinearLayout.LayoutParams(px(300), MATCH));
+
+        // Black veil over everything; its alpha follows the time of day.
+        dimmer = new View(this);
+        dimmer.setBackgroundColor(Color.BLACK);
+        dimmer.setAlpha(0f);
+        stage.addView(dimmer, new ViewGroup.LayoutParams(MATCH, MATCH));
     }
 
     private View buildMedia() {

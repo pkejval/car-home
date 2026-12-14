@@ -30,6 +30,17 @@
   <div class="mut" id="mapp"></div><div class="title" id="mtitle">…</div><div class="mut" id="martist"></div>
   <div class="row"><button onclick="media('previous')">⏮</button><button class="y" id="pp" onclick="media('play_pause')">⏯</button><button onclick="media('next')">⏭</button></div>
 </section>
+<section>
+  <h2>Jas obrazovky</h2>
+  <div class="mut">Teď <span id="bnow">--</span> % · <span id="bsys"></span></div>
+  <div class="row">
+    <button id="m-AUTO" onclick="bright({mode:'AUTO'})">Auto</button>
+    <button id="m-DAY" onclick="bright({mode:'DAY'})">Den</button>
+    <button id="m-NIGHT" onclick="bright({mode:'NIGHT'})">Noc</button>
+  </div>
+  <div class="mut" style="margin-top:12px">Minimální jas v noci: <span id="bmin"></span> %</div>
+  <input type="range" id="bslider" min="2" max="60" onchange="bright({min:+this.value})">
+</section>
 <section><h2>Počasí</h2><div id="weather" class="title">…</div></section>
 <section><h2>Spustit aplikaci</h2><div class="apps" id="apps"></div></section>
 <section>
@@ -73,6 +84,12 @@ async function refresh() {
     $('pp').textContent = m.playing ? '⏸' : '▶';
     $('weather').textContent = s.weather ? s.weather.temp + ' °C · ' + s.weather.text : 'Načítá se…';
     $('ver').textContent = s.version; $('upd').textContent = s.update;
+    const b = s.brightness;
+    $('bnow').textContent = b.percent;
+    $('bsys').textContent = b.system ? 'řídí celý systém' : 'jen launcher (povolte změnu nastavení systému)';
+    $('bmin').textContent = b.min;
+    if (document.activeElement !== $('bslider')) $('bslider').value = b.min;
+    for (const m of ['AUTO', 'DAY', 'NIGHT']) $('m-' + m).className = m === b.mode ? 'y' : '';
     if (document.activeElement !== $('lat') && document.activeElement !== $('lon')) {
       $('lat').value = s.location.lat.toFixed(4); $('lon').value = s.location.lon.toFixed(4);
     }
@@ -88,7 +105,8 @@ async function loadApps() {
     }
   } catch (e) { say(e.message); }
 }
-const saveLocation = () => post('/api/location', { lat: parseFloat($('lat').value), lon: parseFloat($('lon').value) });
+const bright = body => post('/api/brightness', body).then(refresh);
+const saveLocation =() => post('/api/location', { lat: parseFloat($('lat').value), lon: parseFloat($('lon').value) });
 function upload() {
   const f = $('apk').files[0];
   if (!f) return say('Vyberte APK');

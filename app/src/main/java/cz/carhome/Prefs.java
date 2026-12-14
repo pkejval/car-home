@@ -54,7 +54,20 @@ final class Prefs {
         return true;
     }
 
-    static boolean has(Context c, String key) { return sp(c).contains(key); }
+    static Brightness.Mode brightnessMode(Context c) {
+        return Brightness.Mode.valueOf(sp(c).getString("brightnessMode", Brightness.Mode.AUTO.name()));
+    }
+
+    static void setBrightnessMode(Context c, Brightness.Mode mode) {
+        sp(c).edit().putString("brightnessMode", mode.name()).apply();
+    }
+
+    /** Backlight in percent at full night; 15 % by default. */
+    static int minBrightness(Context c) { return sp(c).getInt("minBrightness", 15); }
+
+    static void setMinBrightness(Context c, int percent) {
+        sp(c).edit().putInt("minBrightness", Math.max(2, Math.min(100, percent))).apply();
+    }
 
     /** Weather location used until the first GPS fix: {lat, lon}. Defaults to Prague. */
     static double[] location(Context c) {

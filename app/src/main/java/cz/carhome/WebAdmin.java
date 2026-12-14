@@ -151,6 +151,19 @@ public final class WebAdmin {
                     default: throw new HttpError(400, "Neznámá akce");
                 }
                 return OK;
+            case "POST /api/brightness": {
+                JSONObject body = json(in, length);
+                if (body.has("mode")) {
+                    try {
+                        Prefs.setBrightnessMode(app, Brightness.Mode.valueOf(body.getString("mode")));
+                    } catch (IllegalArgumentException e) {
+                        throw new HttpError(400, "Neznámý režim");
+                    }
+                }
+                if (body.has("min")) Prefs.setMinBrightness(app, body.getInt("min"));
+                Brightness.refresh();
+                return OK;
+            }
             case "POST /api/launch":
                 if (!Apps.launch(app, json(in, length).optString("package"))) throw new HttpError(404, "Aplikace nenalezena");
                 return OK;
@@ -199,6 +212,9 @@ public final class WebAdmin {
         Location fix = Gps.last();
         double[] where = fix != null ? new double[]{fix.getLatitude(), fix.getLongitude()} : Prefs.location(app);
         state.put("location", new JSONObject().put("lat", where[0]).put("lon", where[1]).put("gps", fix != null));
+        state.put("brightness", new JSONObject().put("mode", Prefs.brightnessMode(app).name())
+                .put("min", Prefs.minBrightness(app)).put("percent", Brightness.percent())
+                .put("system", Brightness.canWriteSystem(app)));
         state.put("update", Updater.status());
         return state;
     }
