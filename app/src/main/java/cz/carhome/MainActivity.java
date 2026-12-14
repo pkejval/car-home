@@ -44,6 +44,7 @@ public final class MainActivity extends Activity {
     private StageView stage;
     private SpeedView speed;
     private LinearLayout dock;
+    private View mediaStrip;
     private TextView mediaTitle, weatherGlyph, weatherTemp, weatherText;
     private IconButton playButton;
     private View dimmer;
@@ -159,6 +160,7 @@ public final class MainActivity extends Activity {
         mediaLp.gravity = Gravity.CENTER_HORIZONTAL;
         centre.addView(media, mediaLp);
         media.setTranslationX(px(95));
+        mediaStrip = media;
 
         row.addView(buildRight(), new LinearLayout.LayoutParams(px(300), MATCH));
 
@@ -345,11 +347,13 @@ public final class MainActivity extends Activity {
     }
     private void updateMedia() {
         MediaWatcher.Info info = MediaWatcher.info();
-        String line;
-        if (!info.access) line = "Povolit přístup k médiím";
-        else if (info.title == null) line = info.playing && info.app != null ? info.app : "Nic nehraje";
-        else line = info.artist == null ? info.title : info.title + "  ·  " + info.artist;
-        mediaTitle.setText(line);
+        // Nothing playing or paused: hide the strip, except while access is missing (it carries the prompt).
+        boolean idle = info.access && !info.playing && info.title == null;
+        mediaStrip.setVisibility(idle ? View.GONE : View.VISIBLE);
+        if (idle) return;
+        mediaTitle.setText(!info.access ? "Povolit přístup k médiím"
+                : info.title == null ? info.app
+                : info.artist == null ? info.title : info.title + "  ·  " + info.artist);
         playButton.setKind(info.playing ? IconButton.Kind.PAUSE : IconButton.Kind.PLAY);
     }
 
