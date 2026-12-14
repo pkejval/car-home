@@ -32,7 +32,9 @@ import java.util.List;
  * right. While another app is in front everything heavy is released.
  */
 public final class MainActivity extends Activity {
-    private static final int YELLOW = 0xFFFFC400;
+    private static final int YELLOW = StageView.YELLOW;
+    private static final int BLACK = 0xFF08080A;
+    private static final int CARD = 0xFF17181C;
     private static final int MUTED = 0xFFB8BCC4;
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
@@ -125,9 +127,7 @@ public final class MainActivity extends Activity {
         dock = new LinearLayout(this);
         dock.setOrientation(LinearLayout.VERTICAL);
         dock.setGravity(Gravity.CENTER_HORIZONTAL);
-        dock.setPadding(px(10), px(14), px(10), px(14));
-        dock.setBackground(glass(40));
-        row.addView(dock, new LinearLayout.LayoutParams(px(100), MATCH));
+        row.addView(dock, new LinearLayout.LayoutParams(px(92), MATCH));
 
         LinearLayout centre = new LinearLayout(this);
         centre.setOrientation(LinearLayout.VERTICAL);
@@ -145,10 +145,10 @@ public final class MainActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(px(14), px(14), px(22), px(14));
-        card.setBackground(glass(32));
+        card.setBackground(flat(36, YELLOW));
 
         FrameLayout art = new FrameLayout(this);
-        art.setBackground(tile(22, 0xFF2A2610, 0xFF15130A));
+        art.setBackground(flat(24, BLACK));
         art.setClipToOutline(true);
         art.setOutlineProvider(rounded(22));
         mediaArt = new ImageView(this);
@@ -166,19 +166,19 @@ public final class MainActivity extends Activity {
         texts.setOnClickListener(v -> {
             if (!MediaWatcher.info().access) startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
         });
-        mediaApp = label(20, YELLOW, Typeface.BOLD);
+        mediaApp = label(20, 0x99000000, Typeface.BOLD);
         mediaApp.setLetterSpacing(0.12f);
-        mediaTitle = label(34, Color.WHITE, Typeface.BOLD);
-        mediaArtist = label(24, MUTED, Typeface.NORMAL);
+        mediaTitle = label(36, BLACK, Typeface.BOLD);
+        mediaArtist = label(24, 0xB3000000, Typeface.NORMAL);
         texts.addView(mediaApp);
         texts.addView(mediaTitle);
         texts.addView(mediaArtist);
         card.addView(texts, new LinearLayout.LayoutParams(0, WRAP, 1f));
 
-        card.addView(control(IconButton.Kind.PREVIOUS, Color.WHITE, 84, null, MediaWatcher::previous));
-        playButton = control(IconButton.Kind.PLAY, Color.BLACK, 104, YELLOW, MediaWatcher::playPause);
+        card.addView(control(IconButton.Kind.PREVIOUS, BLACK, 84, null, MediaWatcher::previous));
+        playButton = control(IconButton.Kind.PLAY, YELLOW, 104, BLACK, MediaWatcher::playPause);
         card.addView(playButton);
-        card.addView(control(IconButton.Kind.NEXT, Color.WHITE, 84, null, MediaWatcher::next));
+        card.addView(control(IconButton.Kind.NEXT, BLACK, 84, null, MediaWatcher::next));
         return card;
     }
 
@@ -187,9 +187,9 @@ public final class MainActivity extends Activity {
         button.setOnClickListener(v -> action.run());
         pressable(button);
         if (circle != null) {
-            GradientDrawable disc = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                    new int[]{0xFFFFD84D, 0xFFFFB800});
+            GradientDrawable disc = new GradientDrawable();
             disc.setShape(GradientDrawable.OVAL);
+            disc.setColor(circle);
             button.setBackground(disc);
         }
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(size), px(size));
@@ -209,7 +209,7 @@ public final class MainActivity extends Activity {
         LinearLayout weather = new LinearLayout(this);
         weather.setGravity(Gravity.CENTER_VERTICAL);
         weather.setPadding(px(22), px(18), px(26), px(18));
-        weather.setBackground(glass(32));
+        weather.setBackground(flat(36, CARD));
         weatherGlyph = label(76, Color.WHITE, Typeface.NORMAL);
         weather.addView(weatherGlyph, new LinearLayout.LayoutParams(WRAP, WRAP));
 
@@ -253,18 +253,10 @@ public final class MainActivity extends Activity {
         return t;
     }
 
-    /** Frosted-glass panel: light top edge fading down, hairline border. */
-    private GradientDrawable glass(float radius) {
-        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x30FFFFFF, 0x0EFFFFFF});
+    private GradientDrawable flat(float radius, int color) {
+        GradientDrawable d = new GradientDrawable();
         d.setCornerRadius(radius * u);
-        d.setStroke(Math.max(1, px(1.5f)), 0x30FFFFFF);
-        return d;
-    }
-
-    private GradientDrawable tile(float radius, int top, int bottom) {
-        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{top, bottom});
-        d.setCornerRadius(radius * u);
+        d.setColor(color);
         return d;
     }
 
@@ -299,23 +291,26 @@ public final class MainActivity extends Activity {
                 ImageView icon = new ImageView(this);
                 icon.setImageDrawable(getPackageManager().getApplicationIcon(pkg));
                 icon.setOnClickListener(v -> Apps.launch(this, pkg));
-                addDockItem(icon, 78);
+                icon.setBackground(flat(26, CARD));
+                addDockItem(icon);
             } catch (PackageManager.NameNotFoundException e) {
                 // Uninstalled since it was pinned; skip.
             }
         }
         View spacer = new View(this);
         dock.addView(spacer, new LinearLayout.LayoutParams(1, 0, 1f));
-        IconButton all = new IconButton(this, IconButton.Kind.GRID, YELLOW);
+        IconButton all = new IconButton(this, IconButton.Kind.GRID, BLACK);
+        all.setBackground(flat(26, YELLOW));
         all.setOnClickListener(v -> startActivity(new Intent(this, AppDrawerActivity.class)));
-        addDockItem(all, 66);
+        addDockItem(all);
     }
 
-    private void addDockItem(View item, float size) {
+    /** Every dock item is a 92 px rounded pod; icons keep a margin inside it. */
+    private void addDockItem(View item) {
         pressable(item);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(size), px(size));
-        lp.topMargin = px(8);
-        lp.bottomMargin = px(8);
+        item.setPadding(px(14), px(14), px(14), px(14));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(92), px(92));
+        lp.bottomMargin = px(14);
         dock.addView(item, lp);
     }
 
