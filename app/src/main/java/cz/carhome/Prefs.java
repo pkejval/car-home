@@ -3,13 +3,11 @@ package cz.carhome;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 
-/** Persistent settings: web PIN, pinned apps and the fallback weather location. */
+/** Persistent settings: pinned apps and the fallback weather location. */
 final class Prefs {
     static final int MAX_PINS = 5;
     /** Offered on first start if installed: mapy.cz, Google Maps, YouTube Music, Spotify, Waze. */
@@ -21,16 +19,6 @@ final class Prefs {
 
     private static SharedPreferences sp(Context c) {
         return c.getApplicationContext().getSharedPreferences("car-home", Context.MODE_PRIVATE);
-    }
-
-    /** Six-digit PIN protecting the web administration; generated on first use. */
-    static synchronized String pin(Context c) {
-        String pin = sp(c).getString("pin", null);
-        if (pin == null) {
-            pin = String.format(Locale.ROOT, "%06d", new SecureRandom().nextInt(1_000_000));
-            sp(c).edit().putString("pin", pin).apply();
-        }
-        return pin;
     }
 
     static synchronized List<String> pins(Context c) {

@@ -32,7 +32,7 @@ Režim **Den** a **Noc** vše přepíše; volí se na webu spolu s minimálním 
 
 ## Ovládání přes Wi-Fi
 
-Adresa a šestimístný PIN jsou dole v seznamu všech aplikací, např. `http://192.168.1.20:8080`. Stránka ovládá média, spouští aplikace, nastavuje polohu pro počasí a aktualizuje aplikaci. Rozhraní `/api/*` vyžaduje PIN v hlavičce `X-Pin`, po 5 chybných pokusech se na minutu zamkne.
+Adresa je dole v seznamu všech aplikací, např. `http://192.168.1.20:8080`. Stránka ovládá média, spouští aplikace, nastavuje polohu pro počasí a jas a aktualizuje aplikaci. Bez přihlášení: kdo je ve stejné Wi-Fi, může jednotku ovládat, proto ji nepouštějte do cizích sítí. Rozhraní `/api/*` přesto odmítne požadavky, které by mohla podstrčit webová stránka otevřená v telefonu (vyžaduje hlavičku `X-Car-Home` a adresu s IP číslem). Instalace aplikace vždy čeká na potvrzení na displeji a přijme jen APK podepsané stejným klíčem.
 
 ## Data z auta (CAN)
 

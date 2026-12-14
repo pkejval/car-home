@@ -27,7 +27,7 @@ import java.util.List;
 /**
  * All apps, built for a display on the driver's right: Back, Up and Down sit on the left edge,
  * nearest the driver, in the same spot as the all-apps button on the home screen. Tap starts an
- * app, long press pins or unpins it on the home screen.
+ * app, long press pins or unpins it on the home screen (deliberately not explained on screen).
  */
 public final class AppDrawerActivity extends Activity {
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
@@ -65,7 +65,6 @@ public final class AppDrawerActivity extends Activity {
         root.addView(content, contentLp);
 
         content.addView(text("Aplikace", 40, Typeface.BOLD, Ui.YELLOW));
-        content.addView(text("Podržením aplikace ji připnete nebo odepnete na domovské obrazovce", 22, Typeface.NORMAL, Ui.MUTED));
 
         grid.setNumColumns(5);
         grid.setHorizontalSpacing(px(14));
@@ -92,8 +91,7 @@ public final class AppDrawerActivity extends Activity {
         content.addView(grid, gridLp);
 
         List<String> addresses = WebAdmin.addresses();
-        content.addView(text("Ovládání z mobilu: " + (addresses.isEmpty() ? "bez Wi-Fi" : TextUtils.join("  ", addresses))
-                + "   ·   PIN " + Prefs.pin(this), 22, Typeface.NORMAL, Ui.MUTED));
+        if (!addresses.isEmpty()) content.addView(text(TextUtils.join("   ", addresses), 22, Typeface.NORMAL, Ui.MUTED));
         if (!Brightness.canWriteSystem(this)) {
             content.addView(action("Povolit řízení jasu celého systému", new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS,
                     Uri.parse("package:" + getPackageName()))));

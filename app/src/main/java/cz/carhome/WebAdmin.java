@@ -20,7 +20,6 @@ import java.net.NetworkInterface;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -30,19 +29,16 @@ import java.util.Map;
 
 /**
  * Remote control over Wi-Fi: media keys, app launcher, location and self-update.
- * Everything under /api needs the PIN from the app drawer in the X-Pin header.
+ * Meant for the car's own Wi-Fi or a phone hotspot, so there is no login. /api still refuses requests that
+ * a web page could forge in the browser of someone on the same network (see {@link #guard}).
  */
 public final class WebAdmin {
     public static final int PORT = 8080;
     private static final int MAX_JSON_BYTES = 16 * 1024;
-    private static final int MAX_FAILURES = 5;
-    private static final long LOCKOUT_MS = 60_000;
     private static final String OK ="{\"ok\":true}";
 
     private static Context app;
     private static Thread thread;
-    private static int failures;
-    private static long lockedUntil;
 
     private WebAdmin() { }
 
@@ -107,7 +103,7 @@ public final class WebAdmin {
                     return;
                 }
                 if (!path.startsWith("/api/")) throw new HttpError(404, "Nenalezeno");
-                authorize(headers.get("x-pin"));
+                guard(headers);
                 reply(out, 200, "application/json; charset=utf-8", route(parts[0] + " " + path, in, length).getBytes(StandardCharsets.UTF_8));
             } catch (HttpError e) {
                 reply(out, e.code, "application/json; charset=utf-8", error(e.getMessage()));
@@ -120,23 +116,19 @@ public final class WebAdmin {
         }
     }
 
-    /** Constant-time PIN check with a lockout against guessing. */
-    private static synchronized void authorize(String given) throws HttpError {
-        long now = System.currentTimeMillis();
-        if (now < lockedUntil) throw new HttpError(429, "Příliš mnoho pokusů, zkuste to za minutu");
-        byte[] expected = Prefs.pin(app).getBytes(StandardCharsets.UTF_8);
-        byte[] actual = (given == null ? "" : given).getBytes(StandardCharsets.UTF_8);
-        if (MessageDigest.isEqual(expected, actual)) {
-            failures = 0;
-            return;
+    /**
+     * Without a PIN the remaining protection is against browsers: a page open on someone's phone
+     * could otherwise send requests to this unit. A custom header cannot be sent cross-origin
+     * without a preflight (which this server never answers), and requiring an IP-literal Host
+     * defeats DNS rebinding.
+     */
+    private static void guard(Map<String, String> headers) throws HttpError {
+        String host = headers.get("host");
+        if (host == null || !host.matches("(\\d{1,3}\\.){3}\\d{1,3}(:\\d+)?|localhost(:\\d+)?")) {
+            throw new HttpError(403, "Použijte adresu s IP číslem");
         }
-        if (++failures >= MAX_FAILURES) {
-            failures = 0;
-            lockedUntil = now + LOCKOUT_MS;
-        }
-        throw new HttpError(401, "Špatný PIN");
+        if (!"1".equals(headers.get("x-car-home"))) throw new HttpError(403, "Chybí hlavička X-Car-Home");
     }
-
     private static String route(String route, InputStream in, long length) throws Exception {
         switch (route) {
             case "GET /api/state":
