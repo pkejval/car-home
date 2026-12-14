@@ -11,12 +11,12 @@ import android.graphics.Shader;
 import android.widget.FrameLayout;
 
 /**
- * Dashboard background: graphite with a yellow glow and Juke-style yellow bands with black
- * racing stripes. Rendered once into a bitmap and dropped by {@link #release()} when the
- * launcher goes to the background, so a fullscreen map and music app get the memory.
+ * Dashboard background: graphite, a warm yellow glow, Juke-style yellow bands with black
+ * racing stripes. Rendered once into a bitmap and
+ * dropped by {@link #release()} when the launcher goes to the background, so a fullscreen
+ * map and music app get the memory.
  */
 final class StageView extends FrameLayout {
-    private static final int YELLOW = 0xFFFFC400;
     private Bitmap background;
 
     StageView(Context context) {
@@ -43,37 +43,50 @@ final class StageView extends FrameLayout {
         Canvas c = new Canvas(bitmap);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-        p.setShader(new LinearGradient(0, 0, 0, h, 0xFF090A0C, 0xFF16181D, Shader.TileMode.CLAMP));
+        p.setShader(new LinearGradient(0, 0, w, h, 0xFF050607, 0xFF14161B, Shader.TileMode.CLAMP));
         c.drawRect(0, 0, w, h, p);
 
-        // Warm glow behind the speedometer.
-        p.setShader(new RadialGradient(w * 0.5f, h * 0.42f, h * 0.85f, 0x40FFC400, 0x00FFC400, Shader.TileMode.CLAMP));
+        // Racing bands first, so the glow and the car sit on top of them.
+        band(c, p, w, h, 0.02f, 0.17f, 0x30);
+        band(c, p, w, h, 0.70f, 0.78f, 0x24);
+
+        // Warm light behind the speedometer.
+        p.setShader(new RadialGradient(w * 0.44f, h * 0.40f, h * 0.80f,
+                new int[]{0x44FFC400, 0x14FFB000, 0x00FFC400}, new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
         c.drawRect(0, 0, w, h, p);
         p.setShader(null);
 
-        // Fine diagonal hatch, like a carbon weave.
-        p.setColor(0x0CFFFFFF);
-        p.setStrokeWidth(Math.max(1f, h / 480f));
-        for (float x = -h; x < w; x += h / 26f) c.drawLine(x, h, x + h, 0, p);
 
-        // Two yellow bands with black stripes, dimmed so the content stays readable.
-        band(c, p, w, h, 0.00f, 0.13f, 0x40);
-        band(c, p, w, h, 0.60f, 0.66f, 0x30);
+        // Vignette keeps the corners calm and the text readable.
+        p.setShader(new RadialGradient(w / 2f, h / 2f, w * 0.75f,
+                new int[]{0x00000000, 0x00000000, 0xA0000000}, new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+        c.drawRect(0, 0, w, h, p);
+        p.setShader(null);
 
-        // Bright accent along the bottom edge.
-        p.setColor(YELLOW);
-        c.drawRect(0, h - h / 90f, w, h, p);
+        // Accent along the bottom edge fading out to the right.
+        p.setShader(new LinearGradient(0, 0, w, 0, new int[]{0xFFFFC400, 0xFFFFC400, 0x00FFC400},
+                new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
+        c.drawRect(0, h - Math.max(3, h / 140f), w, h, p);
         return bitmap;
     }
 
     /** Yellow band between x0 and x1 (fractions of the width at the bottom) leaning right, with two black stripes. */
     private static void band(Canvas c, Paint p, int w, int h, float x0, float x1, int alpha) {
+        p.setShader(null);
+        p.setStyle(Paint.Style.FILL);
         p.setColor((alpha << 24) | 0xFFC400);
         c.drawPath(slanted(w, h, x0, x1), p);
         float width = x1 - x0;
-        p.setColor((alpha << 24) | 0x000000);
-        c.drawPath(slanted(w, h, x0 + width * 0.25f, x0 + width * 0.40f), p);
-        c.drawPath(slanted(w, h, x0 + width * 0.60f, x0 + width * 0.75f), p);
+        p.setColor(0x99000000);
+        c.drawPath(slanted(w, h, x0 + width * 0.28f, x0 + width * 0.42f), p);
+        c.drawPath(slanted(w, h, x0 + width * 0.58f, x0 + width * 0.72f), p);
+        // Crisp edges make the band read as paint, not fog.
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(Math.max(2f, h / 240f));
+        p.setColor(0xB0FFC400);
+        c.drawLine(x0 * w, h, x0 * w + 0.22f * w, 0, p);
+        c.drawLine(x1 * w, h, x1 * w + 0.22f * w, 0, p);
+        p.setStyle(Paint.Style.FILL);
     }
 
     private static Path slanted(int w, int h, float x0, float x1) {
@@ -86,4 +99,5 @@ final class StageView extends FrameLayout {
         path.close();
         return path;
     }
+
 }
