@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -12,6 +14,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.AbsListView;
 import android.widget.BaseAdapter;
 import android.widget.GridView;
 import android.widget.ImageView;
@@ -21,8 +24,15 @@ import android.widget.Toast;
 
 import java.util.List;
 
-/** All apps. Tap starts, long press pins or unpins on the home screen. Also shows the web address and PIN. */
+/**
+ * All apps, built for a display on the driver's right: Back, Up and Down sit on the left edge,
+ * nearest the driver, in the same spot as the all-apps button on the home screen. Tap starts an
+ * app, long press pins or unpins it on the home screen.
+ */
 public final class AppDrawerActivity extends Activity {
+    private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
+    private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
+
     private float u;
     private List<ResolveInfo> apps;
     private List<String> pins;
@@ -36,16 +46,33 @@ public final class AppDrawerActivity extends Activity {
         pins = Prefs.pins(this);
 
         LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(0xFF0B0C0E);
-        root.setPadding(px(32), px(24), px(32), px(16));
-
-        root.addView(text("Aplikace  ·  podržením připnete nebo odepnete aplikaci na domovské obrazovce",
-                24, 0xFFFFC400, Gravity.START));
+        root.setBackgroundColor(Ui.BLACK);
+        root.setPadding(px(28), px(28), px(28), px(32));
 
         GridView grid = new GridView(this);
-        grid.setNumColumns(6);
-        grid.setVerticalSpacing(px(12));
+        LinearLayout rail = new LinearLayout(this);
+        rail.setOrientation(LinearLayout.VERTICAL);
+        rail.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
+        rail.addView(railButton(IconButton.Kind.UP, Ui.CARD, Ui.YELLOW, v -> page(grid, -1)));
+        rail.addView(railButton(IconButton.Kind.DOWN, Ui.CARD, Ui.YELLOW, v -> page(grid, 1)));
+        rail.addView(railButton(IconButton.Kind.BACK, Ui.YELLOW, Ui.BLACK, v -> finish()));
+        root.addView(rail, new LinearLayout.LayoutParams(px(92), MATCH));
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams contentLp = new LinearLayout.LayoutParams(0, MATCH, 1f);
+        contentLp.leftMargin = px(28);
+        root.addView(content, contentLp);
+
+        content.addView(text("Aplikace", 40, Typeface.BOLD, Ui.YELLOW));
+        content.addView(text("Podržením aplikace ji připnete nebo odepnete na domovské obrazovce", 22, Typeface.NORMAL, Ui.MUTED));
+
+        grid.setNumColumns(5);
+        grid.setHorizontalSpacing(px(14));
+        grid.setVerticalSpacing(px(14));
+        grid.setVerticalScrollBarEnabled(false);
+        grid.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        grid.setSelector(android.R.color.transparent);
         adapter = new Adapter();
         grid.setAdapter(adapter);
         grid.setOnItemClickListener((p, v, i, id) -> {
@@ -53,45 +80,75 @@ public final class AppDrawerActivity extends Activity {
             finish();
         });
         grid.setOnItemLongClickListener((p, v, i, id) -> {
-            String pkg = apps.get(i).activityInfo.packageName;
-            if (!Prefs.togglePin(this, pkg)) {
+            if (!Prefs.togglePin(this, apps.get(i).activityInfo.packageName)) {
                 Toast.makeText(this, "Nejvýše " + Prefs.MAX_PINS + " připnutých aplikací", Toast.LENGTH_SHORT).show();
             }
             pins = Prefs.pins(this);
             adapter.notifyDataSetChanged();
             return true;
         });
-        root.addView(grid, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        LinearLayout.LayoutParams gridLp = new LinearLayout.LayoutParams(MATCH, 0, 1f);
+        gridLp.topMargin = px(14);
+        content.addView(grid, gridLp);
 
-        StringBuilder footer = new StringBuilder("Ovládání z mobilu: ");
         List<String> addresses = WebAdmin.addresses();
-        footer.append(addresses.isEmpty() ? "bez Wi-Fi" : TextUtils.join("  ", addresses));
-        footer.append("   PIN ").append(Prefs.pin(this));
-        root.addView(text(footer.toString(), 24, 0xFFB8BCC4, Gravity.START));
+        content.addView(text("Ovládání z mobilu: " + (addresses.isEmpty() ? "bez Wi-Fi" : TextUtils.join("  ", addresses))
+                + "   ·   PIN " + Prefs.pin(this), 22, Typeface.NORMAL, Ui.MUTED));
         if (!Brightness.canWriteSystem(this)) {
-            TextView allow = text("Povolit řízení jasu celého systému (změna nastavení systému)", 24, 0xFFFFD60A, Gravity.START);
-            allow.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS,
+            content.addView(action("Povolit řízení jasu celého systému", new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS,
                     Uri.parse("package:" + getPackageName()))));
-            root.addView(allow);
         }
         if (!Updater.canInstall(this)) {
-            TextView allow = text("Povolit aktualizace z webu (instalace neznámých aplikací)", 24, 0xFFFFC400, Gravity.START);
-            allow.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            content.addView(action("Povolit aktualizace z webu", new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                     Uri.parse("package:" + getPackageName()))));
-            root.addView(allow);
         }
         setContentView(root);
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        Ui.hideSystemBars(this);
+    }
+
+    @Override public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        if (focus) Ui.hideSystemBars(this);
+    }
+
     private int px(float design) { return Math.round(design * u); }
 
-    private TextView text(String value, float size, int color, int gravity) {
+    /** Scroll by almost a screen, so no swiping is needed while driving. */
+    private void page(GridView grid, int direction) {
+        grid.smoothScrollBy(Math.round(direction * grid.getHeight() * 0.85f), 250);
+    }
+
+    private View railButton(IconButton.Kind kind, int background, int icon, View.OnClickListener click) {
+        IconButton b = new IconButton(this, kind, icon);
+        b.setBackground(Ui.flat(26 * u, background));
+        b.setPadding(px(16), px(16), px(16), px(16));
+        b.setOnClickListener(click);
+        Ui.pressable(b);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(92), px(92));
+        lp.topMargin = px(14);
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    private TextView text(String value, float size, int style, int color) {
         TextView t = new TextView(this);
         t.setText(value);
         t.setTextColor(color);
         t.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * u);
-        t.setGravity(gravity);
-        t.setPadding(0, px(8), 0, px(8));
+        t.setTypeface(Typeface.create("sans-serif", style));
+        t.setPadding(0, px(6), 0, px(6));
+        return t;
+    }
+
+    /** A large, tappable yellow text row that opens a system settings screen. */
+    private TextView action(String label, Intent intent) {
+        TextView t = text(label, 24, Typeface.BOLD, Ui.YELLOW);
+        t.setPadding(0, px(14), 0, px(14));
+        t.setOnClickListener(v -> startActivity(intent));
         return t;
     }
 
@@ -106,13 +163,16 @@ public final class AppDrawerActivity extends Activity {
             TextView label;
             if (tile.getChildCount() == 0) {
                 tile.setOrientation(LinearLayout.VERTICAL);
-                tile.setGravity(Gravity.CENTER_HORIZONTAL);
+                tile.setGravity(Gravity.CENTER);
+                tile.setPadding(px(8), px(10), px(8), px(8));
+                tile.setLayoutParams(new AbsListView.LayoutParams(MATCH, px(150)));
                 icon = new ImageView(AppDrawerActivity.this);
-                tile.addView(icon, new LinearLayout.LayoutParams(px(76), px(76)));
-                label = text("", 20, 0xFFFFFFFF, Gravity.CENTER);
+                tile.addView(icon, new LinearLayout.LayoutParams(px(72), px(72)));
+                label = text("", 22, Typeface.NORMAL, 0xFFFFFFFF);
+                label.setGravity(Gravity.CENTER);
                 label.setSingleLine();
                 label.setEllipsize(TextUtils.TruncateAt.END);
-                tile.addView(label);
+                tile.addView(label, new LinearLayout.LayoutParams(MATCH, WRAP));
             } else {
                 icon = (ImageView) tile.getChildAt(0);
                 label = (TextView) tile.getChildAt(1);
@@ -120,9 +180,11 @@ public final class AppDrawerActivity extends Activity {
             PackageManager pm = getPackageManager();
             ResolveInfo app = apps.get(i);
             icon.setImageDrawable(app.loadIcon(pm));
+            label.setText(app.loadLabel(pm));
             boolean pinned = pins.contains(app.activityInfo.packageName);
-            label.setText((pinned ? "★ " : "") + app.loadLabel(pm));
-            label.setTextColor(pinned ? 0xFFFFC400 : 0xFFFFFFFF);
+            GradientDrawable background = Ui.flat(26 * u, Ui.CARD);
+            if (pinned) background.setStroke(Math.max(2, px(3)), Ui.YELLOW);
+            tile.setBackground(background);
             return tile;
         }
     }

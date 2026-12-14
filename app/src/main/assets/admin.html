@@ -4,31 +4,38 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Car Home</title>
 <style>
-  :root { --y:#ffc400; --bg:#0b0c0e; --card:#16181d; --mut:#b8bcc4; }
+  :root { --y:#ffd60a; --bg:#08080a; --card:#17181c; --mut:#b8bcc4; }
   * { box-sizing:border-box }
-  body { margin:0; font:16px system-ui,sans-serif; background:var(--bg); color:#fff; padding:16px; max-width:640px; margin:auto;
-         background-image:repeating-linear-gradient(115deg,transparent 0 26px,rgba(255,196,0,.05) 26px 40px) }
-  h1 { color:var(--y); font-style:italic; margin:4px 0 16px }
-  section { background:var(--card); border:1px solid rgba(255,196,0,.25); border-radius:16px; padding:16px; margin-bottom:14px }
-  h2 { margin:0 0 10px; font-size:13px; letter-spacing:.1em; text-transform:uppercase; color:var(--y) }
-  .speed { font-size:72px; font-weight:800; font-style:italic; line-height:1 }
-  .speed small { font-size:22px; color:var(--y) }
+  body { margin:0 auto; max-width:640px; padding:20px 16px 40px; background:var(--bg); color:#fff; font:17px system-ui,sans-serif }
+  h1 { margin:6px 0 18px; font-size:30px; font-weight:900; letter-spacing:-.02em }
+  h1::after { content:""; display:block; width:84px; height:8px; margin-top:8px; border-radius:4px;
+              background:linear-gradient(90deg,var(--y) 0 40%,var(--bg) 40% 50%,var(--y) 50% 100%) }
+  section { background:var(--card); border-radius:28px; padding:20px; margin-bottom:14px }
+  section.hero { background:var(--y); color:#08080a }
+  section.hero .mut { color:rgba(0,0,0,.65) } section.hero h2 { color:rgba(0,0,0,.6) }
+  h2 { margin:0 0 12px; font-size:13px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color:var(--y) }
+  .speed { font-size:96px; font-weight:900; letter-spacing:-.04em; line-height:1 }
+  .speed small { font-size:22px; letter-spacing:.25em; color:var(--y); font-weight:600 }
   .mut { color:var(--mut) }
-  .title { font-size:20px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-  .row { display:flex; gap:10px; margin-top:12px }
-  button { flex:1; padding:14px; border:0; border-radius:12px; background:#262a31; color:#fff; font-size:20px }
-  button.y { background:var(--y); color:#000; font-weight:700 }
-  .apps { display:grid; grid-template-columns:repeat(2,1fr); gap:8px }
-  .apps button { font-size:15px; padding:12px 8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-  input { width:100%; padding:10px; border-radius:10px; border:1px solid #333; background:#0f1115; color:#fff; font-size:16px }
-  #msg { color:var(--y); min-height:1.2em }
+  .title { font-size:24px; font-weight:800; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .row { display:flex; gap:10px; margin-top:14px }
+  button { flex:1; min-height:60px; padding:14px; border:0; border-radius:20px; background:#26282e; color:#fff; font-size:22px; font-weight:700 }
+  button:active { transform:scale(.96) }
+  button.y { background:var(--y); color:#08080a }
+  section.hero button { background:#08080a; color:var(--y) }
+  section.hero button.big { flex:1.5 }
+  .apps { display:grid; grid-template-columns:repeat(2,1fr); gap:10px }
+  .apps button { font-size:16px; min-height:56px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  input { width:100%; padding:14px; border-radius:16px; border:2px solid #2a2c33; background:#0f1013; color:#fff; font-size:18px }
+  input[type=range] { padding:0; accent-color:var(--y); height:44px }
+  #msg { color:var(--y); min-height:1.4em; font-weight:700 }
 </style>
 <h1>Car Home</h1>
 <section><h2>Rychlost</h2><div class="speed"><span id="speed">--</span> <small>km/h</small></div><div class="mut" id="extras"></div></section>
-<section>
+<section class="hero">
   <h2>Přehrává se</h2>
   <div class="mut" id="mapp"></div><div class="title" id="mtitle">…</div><div class="mut" id="martist"></div>
-  <div class="row"><button onclick="media('previous')">⏮</button><button class="y" id="pp" onclick="media('play_pause')">⏯</button><button onclick="media('next')">⏭</button></div>
+  <div class="row"><button onclick="media('previous')">⏮</button><button class="big" id="pp" onclick="media('play_pause')">⏯</button><button onclick="media('next')">⏭</button></div>
 </section>
 <section>
   <h2>Jas obrazovky</h2>

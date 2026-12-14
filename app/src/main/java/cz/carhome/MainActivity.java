@@ -15,7 +15,6 @@ import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
-import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
@@ -32,10 +31,7 @@ import java.util.List;
  * right. While another app is in front everything heavy is released.
  */
 public final class MainActivity extends Activity {
-    private static final int YELLOW = StageView.YELLOW;
-    private static final int BLACK = 0xFF08080A;
-    private static final int CARD = 0xFF17181C;
-    private static final int MUTED = 0xFFB8BCC4;
+    private static final int YELLOW = Ui.YELLOW, BLACK = Ui.BLACK, CARD = Ui.CARD, MUTED = Ui.MUTED;
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
 
@@ -132,13 +128,7 @@ public final class MainActivity extends Activity {
         if (focus) hideSystemBars();
     }
 
-    @SuppressWarnings("deprecation") // WindowInsetsController needs API 30; minSdk is 26
-    private void hideSystemBars() {
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN
-                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
-    }
+    private void hideSystemBars() { Ui.hideSystemBars(this); }
 
     // ---- layout ----------------------------------------------------------------------------
 
@@ -162,7 +152,7 @@ public final class MainActivity extends Activity {
         row.addView(centre, centreLp);
         speed = new SpeedView(this);
         centre.addView(speed, new LinearLayout.LayoutParams(MATCH, 0, 1f));
-        centre.addView(buildMedia(), new LinearLayout.LayoutParams(MATCH, px(136)));
+        centre.addView(buildMedia(), new LinearLayout.LayoutParams(MATCH, px(150)));
 
         row.addView(buildRight(), new LinearLayout.LayoutParams(px(300), MATCH));
 
@@ -176,25 +166,18 @@ public final class MainActivity extends Activity {
     private View buildMedia() {
         LinearLayout card = new LinearLayout(this);
         card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(px(14), px(14), px(22), px(14));
+        card.setPadding(px(18), px(14), px(14), px(14));
         card.setBackground(flat(36, YELLOW));
 
-        FrameLayout art = new FrameLayout(this);
-        art.setBackground(flat(24, BLACK));
-        art.setClipToOutline(true);
-        art.setOutlineProvider(rounded(22));
-        mediaArt = new ImageView(this);
-        mediaArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        art.addView(mediaArt, new FrameLayout.LayoutParams(MATCH, MATCH));
-        mediaNote = label(60, YELLOW, Typeface.NORMAL);
-        mediaNote.setText("♪");
-        mediaNote.setGravity(Gravity.CENTER);
-        art.addView(mediaNote, new FrameLayout.LayoutParams(MATCH, MATCH));
-        card.addView(art, new LinearLayout.LayoutParams(px(108), px(108)));
+        // The display sits right of the driver, so the buttons go on the near (left) edge.
+        card.addView(control(IconButton.Kind.PREVIOUS, BLACK, 92, null, MediaWatcher::previous));
+        playButton = control(IconButton.Kind.PLAY, YELLOW, 108, BLACK, MediaWatcher::playPause);
+        card.addView(playButton);
+        card.addView(control(IconButton.Kind.NEXT, BLACK, 92, null, MediaWatcher::next));
 
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
-        texts.setPadding(px(22), 0, px(10), 0);
+        texts.setPadding(px(22), 0, px(16), 0);
         texts.setOnClickListener(v -> {
             if (!MediaWatcher.info().access) startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
         });
@@ -207,17 +190,24 @@ public final class MainActivity extends Activity {
         texts.addView(mediaArtist);
         card.addView(texts, new LinearLayout.LayoutParams(0, WRAP, 1f));
 
-        card.addView(control(IconButton.Kind.PREVIOUS, BLACK, 84, null, MediaWatcher::previous));
-        playButton = control(IconButton.Kind.PLAY, YELLOW, 104, BLACK, MediaWatcher::playPause);
-        card.addView(playButton);
-        card.addView(control(IconButton.Kind.NEXT, BLACK, 84, null, MediaWatcher::next));
+        FrameLayout art = new FrameLayout(this);
+        art.setBackground(flat(24, BLACK));
+        art.setClipToOutline(true);
+        art.setOutlineProvider(rounded(24));
+        mediaArt = new ImageView(this);
+        mediaArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        art.addView(mediaArt, new FrameLayout.LayoutParams(MATCH, MATCH));
+        mediaNote = label(60, YELLOW, Typeface.NORMAL);
+        mediaNote.setText("♪");
+        mediaNote.setGravity(Gravity.CENTER);
+        art.addView(mediaNote, new FrameLayout.LayoutParams(MATCH, MATCH));
+        card.addView(art, new LinearLayout.LayoutParams(px(108), px(108)));
         return card;
     }
-
     private IconButton control(IconButton.Kind kind, int color, int size, Integer circle, Runnable action) {
         IconButton button = new IconButton(this, kind, color);
         button.setOnClickListener(v -> action.run());
-        pressable(button);
+        Ui.pressable(button);
         if (circle != null) {
             GradientDrawable disc = new GradientDrawable();
             disc.setShape(GradientDrawable.OVAL);
@@ -285,12 +275,7 @@ public final class MainActivity extends Activity {
         return t;
     }
 
-    private GradientDrawable flat(float radius, int color) {
-        GradientDrawable d = new GradientDrawable();
-        d.setCornerRadius(radius * u);
-        d.setColor(color);
-        return d;
-    }
+    private GradientDrawable flat(float radius, int color) { return Ui.flat(radius * u, color); }
 
     private ViewOutlineProvider rounded(float radius) {
         return new ViewOutlineProvider() {
@@ -298,19 +283,6 @@ public final class MainActivity extends Activity {
                 outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius * u);
             }
         };
-    }
-
-    /** Quick shrink while pressed so touches feel answered on a resistive-feeling unit. */
-    private static void pressable(View view) {
-        view.setOnTouchListener((v, e) -> {
-            switch (e.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN: v.animate().scaleX(0.9f).scaleY(0.9f).setDuration(80).start(); break;
-                case MotionEvent.ACTION_UP:
-                case MotionEvent.ACTION_CANCEL: v.animate().scaleX(1f).scaleY(1f).setDuration(120).start(); break;
-                default: break;
-            }
-            return false;
-        });
     }
 
     // ---- state -----------------------------------------------------------------------------
@@ -339,7 +311,7 @@ public final class MainActivity extends Activity {
 
     /** Every dock item is a 92 px rounded pod; icons keep a margin inside it. */
     private void addDockItem(View item) {
-        pressable(item);
+        Ui.pressable(item);
         item.setPadding(px(14), px(14), px(14), px(14));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(92), px(92));
         lp.bottomMargin = px(14);
