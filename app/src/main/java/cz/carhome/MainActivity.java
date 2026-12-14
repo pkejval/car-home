@@ -347,8 +347,7 @@ public final class MainActivity extends Activity {
         MediaWatcher.Info info = MediaWatcher.info();
         String line;
         if (!info.access) line = "Povolit přístup k médiím";
-        else if (info.title == null && info.app == null) line = "Nic nehraje";
-        else if (info.title == null) line = info.app;
+        else if (info.title == null) line = info.playing && info.app != null ? info.app : "Nic nehraje";
         else line = info.artist == null ? info.title : info.title + "  ·  " + info.artist;
         mediaTitle.setText(line);
         playButton.setKind(info.playing ? IconButton.Kind.PAUSE : IconButton.Kind.PLAY);
