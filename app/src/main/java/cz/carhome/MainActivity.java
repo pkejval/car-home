@@ -69,6 +69,7 @@ public final class MainActivity extends Activity {
         super.onStart();
         hideSystemBars();
         WebAdmin.start(this);
+        UpdateJob.schedule(this);
         MediaWatcher.start(this);
         MediaWatcher.setOnChange(this::updateMedia);
         Brightness.start(this);

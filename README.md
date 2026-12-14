@@ -43,3 +43,7 @@ Adresa je IP jednotky v síti (zjistíte ji v nastavení Wi-Fi jednotky nebo v r
 Každý push do `main` spustí `.github/workflows/release.yml`: sestaví podepsané APK, nastaví `versionCode` na číslo běhu a zveřejní ho v [Releases](https://github.com/pkejval/car-home/releases) jako `car-home-<versionCode>.apk`. Aplikace se aktualizuje z webového ovládání („Aktualizovat z GitHubu“) nebo nahráním APK. Stejně jako u tv-kiosek musí mít repozitář secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`; aktualizace se nainstaluje jen přes APK podepsané stejným klíčem.
 
 Lokální ladění: JDK 17+, Android SDK (platforma 36) a Gradle 9.3.1, `gradle assembleDebug`, potom `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
+
+## Automatické aktualizace
+
+Launcher si sám kontroluje GitHub Releases zhruba po 6 hodinách (systémová úloha, běží jen když je síť, jinak nestojí nic). Novější verzi stáhne a nainstaluje; po povolení „instalace z neznámých zdrojů“ pro Car Home. První aktualizaci je nutné potvrdit na displeji, od Androidu 12 další už systém potvrzení nevyžaduje, protože Car Home je instalátorem sám sebe.

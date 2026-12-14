@@ -12,6 +12,7 @@ public final class BootReceiver extends BroadcastReceiver {
         WebAdmin.start(context);
         MediaWatcher.start(context);
         Brightness.start(context);
+        UpdateJob.schedule(context);
         if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) {
             context.startActivity(new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         }

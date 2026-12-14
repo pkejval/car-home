@@ -48,6 +48,11 @@ public final class Updater {
                 new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         // The system rejects any APK whose package name or signature differs.
         params.setAppPackageName(context.getPackageName());
+        // Android 12+ installs an update of an app the installer already owns without asking again;
+        // before that, or for the first install, the system still shows its confirmation.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+        }
         int id = installer.createSession(params);
         try (PackageInstaller.Session session = installer.openSession(id)) {
             try (OutputStream out = session.openWrite("update.apk", 0, length)) {
