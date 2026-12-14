@@ -1,0 +1,18 @@
+package cz.carhome;
+
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+
+/** Brings the web administration and media tracking up after boot, and the dashboard back after a self-update. */
+public final class BootReceiver extends BroadcastReceiver {
+    static final String TAG = "CarHome";
+
+    @Override public void onReceive(Context context, Intent intent) {
+        WebAdmin.start(context);
+        MediaWatcher.start(context);
+        if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) {
+            context.startActivity(new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        }
+    }
+}

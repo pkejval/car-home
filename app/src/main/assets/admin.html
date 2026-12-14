@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="cs">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Car Home</title>
+<style>
+  :root { --y:#ffc400; --bg:#0b0c0e; --card:#16181d; --mut:#b8bcc4; }
+  * { box-sizing:border-box }
+  body { margin:0; font:16px system-ui,sans-serif; background:var(--bg); color:#fff; padding:16px; max-width:640px; margin:auto;
+         background-image:repeating-linear-gradient(115deg,transparent 0 26px,rgba(255,196,0,.05) 26px 40px) }
+  h1 { color:var(--y); font-style:italic; margin:4px 0 16px }
+  section { background:var(--card); border:1px solid rgba(255,196,0,.25); border-radius:16px; padding:16px; margin-bottom:14px }
+  h2 { margin:0 0 10px; font-size:13px; letter-spacing:.1em; text-transform:uppercase; color:var(--y) }
+  .speed { font-size:72px; font-weight:800; font-style:italic; line-height:1 }
+  .speed small { font-size:22px; color:var(--y) }
+  .mut { color:var(--mut) }
+  .title { font-size:20px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .row { display:flex; gap:10px; margin-top:12px }
+  button { flex:1; padding:14px; border:0; border-radius:12px; background:#262a31; color:#fff; font-size:20px }
+  button.y { background:var(--y); color:#000; font-weight:700 }
+  .apps { display:grid; grid-template-columns:repeat(2,1fr); gap:8px }
+  .apps button { font-size:15px; padding:12px 8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  input { width:100%; padding:10px; border-radius:10px; border:1px solid #333; background:#0f1115; color:#fff; font-size:16px }
+  #msg { color:var(--y); min-height:1.2em }
+</style>
+<h1>Car Home</h1>
+<section><h2>Rychlost</h2><div class="speed"><span id="speed">--</span> <small>km/h</small></div><div class="mut" id="extras"></div></section>
+<section>
+  <h2>Přehrává se</h2>
+  <div class="mut" id="mapp"></div><div class="title" id="mtitle">…</div><div class="mut" id="martist"></div>
+  <div class="row"><button onclick="media('previous')">⏮</button><button class="y" id="pp" onclick="media('play_pause')">⏯</button><button onclick="media('next')">⏭</button></div>
+</section>
+<section><h2>Počasí</h2><div id="weather" class="title">…</div></section>
+<section><h2>Spustit aplikaci</h2><div class="apps" id="apps"></div></section>
+<section>
+  <h2>Poloha pro počasí (než se chytí GPS)</h2>
+  <div class="row" style="margin-top:0"><input id="lat" placeholder="Šířka"><input id="lon" placeholder="Délka"></div>
+  <div class="row"><button onclick="saveLocation()">Uložit</button></div>
+</section>
+<section>
+  <h2>Aktualizace</h2><div class="mut">Verze <span id="ver"></span> · <span id="upd"></span></div>
+  <div class="row"><button class="y" onclick="post('/api/update')">Aktualizovat z GitHubu</button></div>
+  <div class="row"><input type="file" id="apk" accept=".apk"><button onclick="upload()">Nahrát APK</button></div>
+</section>
+<div id="msg"></div>
+<script>
+let pin = localStorage.pin || '';
+const $ = id => document.getElementById(id);
+const say = t => { $('msg').textContent = t; };
+
+async function call(path, method, body, raw) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const r = await fetch(path, { method, headers: { 'X-Pin': pin }, body: raw || (body ? JSON.stringify(body) : undefined) });
+    if (r.status === 401) { pin = prompt('PIN (zobrazí se v seznamu aplikací na jednotce)') || ''; localStorage.pin = pin; continue; }
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || r.status);
+    return data;
+  }
+  throw new Error('Špatný PIN');
+}
+const post = (path, body) => call(path, 'POST', body).then(() => say('Hotovo')).catch(e => say(e.message));
+const media = action => post('/api/media', { action });
+
+async function refresh() {
+  try {
+    const s = await call('/api/state', 'GET');
+    $('speed').textContent = s.speed ?? '--';
+    $('extras').textContent = Object.entries(s.extras).map(([k, v]) => k + ' ' + v).join('  ·  ');
+    const m = s.media;
+    $('mapp').textContent = m.access ? (m.app || '') : '';
+    $('mtitle').textContent = m.access ? (m.title || 'Nic nehraje') : 'Na jednotce povolte přístup k médiím';
+    $('martist').textContent = m.artist || '';
+    $('pp').textContent = m.playing ? '⏸' : '▶';
+    $('weather').textContent = s.weather ? s.weather.temp + ' °C · ' + s.weather.text : 'Načítá se…';
+    $('ver').textContent = s.version; $('upd').textContent = s.update;
+    if (document.activeElement !== $('lat') && document.activeElement !== $('lon')) {
+      $('lat').value = s.location.lat.toFixed(4); $('lon').value = s.location.lon.toFixed(4);
+    }
+  } catch (e) { say(e.message); }
+}
+async function loadApps() {
+  try {
+    for (const a of await call('/api/apps', 'GET')) {
+      const b = document.createElement('button');
+      b.textContent = a.label;
+      b.onclick = () => post('/api/launch', { package: a.package });
+      $('apps').appendChild(b);
+    }
+  } catch (e) { say(e.message); }
+}
+const saveLocation = () => post('/api/location', { lat: parseFloat($('lat').value), lon: parseFloat($('lon').value) });
+function upload() {
+  const f = $('apk').files[0];
+  if (!f) return say('Vyberte APK');
+  say('Nahrávám…');
+  call('/api/install', 'POST', null, f).then(() => say('Potvrďte instalaci na displeji')).catch(e => say(e.message));
+}
+loadApps(); refresh(); setInterval(refresh, 2000);
+</script>

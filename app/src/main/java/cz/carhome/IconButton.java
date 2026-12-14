@@ -1,0 +1,66 @@
+package cz.carhome;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.view.View;
+
+/** Vector-drawn glyph (media controls, apps grid); avoids emoji fonts and image assets. */
+final class IconButton extends View {
+    enum Kind { PREVIOUS, PLAY, PAUSE, NEXT, GRID }
+
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path path = new Path();
+    private Kind kind;
+
+    IconButton(Context context, Kind kind, int color) {
+        super(context);
+        this.kind = kind;
+        paint.setColor(color);
+    }
+
+    void setKind(Kind kind) {
+        if (this.kind != kind) {
+            this.kind = kind;
+            invalidate();
+        }
+    }
+
+    @Override protected void onDraw(Canvas c) {
+        float s = Math.min(getWidth(), getHeight()) / 100f;
+        c.translate((getWidth() - 100 * s) / 2f, (getHeight() - 100 * s) / 2f);
+        c.scale(s, s);
+        switch (kind) {
+            case PLAY:
+                triangle(c, 36, 22, 36, 78, 80, 50);
+                break;
+            case PAUSE:
+                c.drawRect(31, 24, 45, 76, paint);
+                c.drawRect(55, 24, 69, 76, paint);
+                break;
+            case PREVIOUS:
+                c.drawRect(22, 24, 32, 76, paint);
+                triangle(c, 80, 24, 80, 76, 36, 50);
+                break;
+            case NEXT:
+                c.drawRect(68, 24, 78, 76, paint);
+                triangle(c, 20, 24, 20, 76, 64, 50);
+                break;
+            case GRID:
+                for (int row = 0; row < 3; row++) {
+                    for (int col = 0; col < 3; col++) c.drawCircle(26 + col * 24, 26 + row * 24, 8, paint);
+                }
+                break;
+        }
+    }
+
+    private void triangle(Canvas c, float x1, float y1, float x2, float y2, float x3, float y3) {
+        path.rewind();
+        path.moveTo(x1, y1);
+        path.lineTo(x2, y2);
+        path.lineTo(x3, y3);
+        path.close();
+        c.drawPath(path, paint);
+    }
+}

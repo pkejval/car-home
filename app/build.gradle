@@ -1,0 +1,33 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'cz.carhome'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'cz.carhome'
+        // The head unit runs Android 14; 26 keeps older units usable.
+        minSdk 26
+        targetSdk 35
+        // GitHub Actions passes the run number, so every release is newer.
+        versionCode((project.findProperty('versionCode') ?: '1') as Integer)
+        versionName(project.findProperty('versionName') ?: '0.0.0-dev')
+    }
+
+    // Updates install only over an APK signed with the same key. The release
+    // keystore lives in GitHub secrets; see .github/workflows/release.yml.
+    def keystorePath = System.getenv('KEYSTORE_FILE')
+    if (keystorePath) {
+        signingConfigs {
+            release {
+                storeFile file(keystorePath)
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias System.getenv('KEY_ALIAS')
+                keyPassword System.getenv('KEY_PASSWORD')
+            }
+        }
+        buildTypes {
+            release { signingConfig signingConfigs.release }
+        }
+    }
+}

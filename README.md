@@ -1,0 +1,35 @@
+# Car Home
+
+Lehký launcher pro Android hlavní jednotku do auta (Nissan Juke 1.5 dCi 2015, jednotka řady QS, Android 14, 1280×720, 4 GB RAM). Čistá Java bez závislostí, APK má stovky kB.
+
+## Obrazovka
+
+- **uprostřed** rychlost (GPS, později CAN) s obloukovým ukazatelem, pod ní karta s přehrávaným médiem (rádio, YouTube Music, Spotify, Bluetooth…) a tlačítky předchozí / play-pause / další
+- **vlevo** až 5 připnutých aplikací a tlačítko všech aplikací (podržením aplikace v seznamu ji připnete nebo odepnete)
+- **vpravo** hodiny, datum, počasí a teplota z [Open-Meteo](https://open-meteo.com/) (podle GPS, bez API klíče)
+- pozadí: grafit, žlutý nádech a žluté pruhy s černými proužky podle Juke
+
+## Paměť
+
+Jakmile jiná aplikace zabere obrazovku (mapy, YouTube Music…), launcher uvolní bitmapu pozadí, ikony, GPS i časovač počasí. Zůstane jen webový server a sledování médií (pár kB).
+
+## Povolení na jednotce
+
+1. **Přístup k oznámením** pro Car Home (jinak Android nevydá název skladby): klepněte na kartu média na domovské obrazovce.
+2. **Poloha** pro GPS rychlost a počasí (vyžádá se při prvním spuštění).
+3. **Instalace neznámých aplikací** pro Car Home (jen pro aktualizace z webu): odkaz je v seznamu aplikací.
+4. Nastavit Car Home jako výchozí domovskou aplikaci.
+
+## Ovládání přes Wi-Fi
+
+Adresa a šestimístný PIN jsou dole v seznamu všech aplikací, např. `http://192.168.1.20:8080`. Stránka ovládá média, spouští aplikace, nastavuje polohu pro počasí a aktualizuje aplikaci. Rozhraní `/api/*` vyžaduje PIN v hlavičce `X-Pin`, po 5 chybných pokusech se na minutu zamkne.
+
+## Data z auta (CAN)
+
+`CarData` drží rychlost a seznam doplňkových hodnot (`CarData.extras`, např. „Chladivo“ → „88 °C“), které se vykreslí pod rychlostí. Zatím je plní jen GPS; zdroj z CAN dekodéru jednotky se doplní, jakmile bude známo, jak jednotka data zpřístupňuje.
+
+## Build a vydání
+
+Každý push do `main` spustí `.github/workflows/release.yml`: sestaví podepsané APK, nastaví `versionCode` na číslo běhu a zveřejní ho v [Releases](https://github.com/pkejval/car-home/releases) jako `car-home-<versionCode>.apk`. Aplikace se aktualizuje z webového ovládání („Aktualizovat z GitHubu“) nebo nahráním APK. Stejně jako u tv-kiosek musí mít repozitář secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`; aktualizace se nainstaluje jen přes APK podepsané stejným klíčem.
+
+Lokální ladění: JDK 17+, Android SDK (platforma 36) a Gradle 9.3.1, `gradle assembleDebug`, potom `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
