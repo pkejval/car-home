@@ -94,6 +94,9 @@ public final class MainActivity extends Activity {
         mediaArt.setImageDrawable(null);
         stage.release();
         super.onStop();
+        // Not just hidden but gone: the window, its views and the graphics caches behind it are what
+        // keep a stopped launcher heavy. Coming back to Home rebuilds it in a fraction of a second.
+        if (!isChangingConfigurations()) finish();
     }
 
     /** The unit may switch its night mode with the lights; this activity handles uiMode itself. */
