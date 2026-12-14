@@ -64,7 +64,6 @@ public final class AppDrawerActivity extends Activity {
         contentLp.leftMargin = px(28);
         root.addView(content, contentLp);
 
-        content.addView(text("Aplikace", 40, Typeface.BOLD, Ui.YELLOW));
 
         grid.setNumColumns(5);
         grid.setHorizontalSpacing(px(14));
@@ -86,12 +85,8 @@ public final class AppDrawerActivity extends Activity {
             adapter.notifyDataSetChanged();
             return true;
         });
-        LinearLayout.LayoutParams gridLp = new LinearLayout.LayoutParams(MATCH, 0, 1f);
-        gridLp.topMargin = px(14);
-        content.addView(grid, gridLp);
+        content.addView(grid, new LinearLayout.LayoutParams(MATCH, 0, 1f));
 
-        List<String> addresses = WebAdmin.addresses();
-        if (!addresses.isEmpty()) content.addView(text(TextUtils.join("   ", addresses), 22, Typeface.NORMAL, Ui.MUTED));
         if (!Brightness.canWriteSystem(this)) {
             content.addView(action("Povolit řízení jasu celého systému", new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS,
                     Uri.parse("package:" + getPackageName()))));

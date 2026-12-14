@@ -14,14 +14,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.Inet4Address;
-import java.net.InetAddress;
-import java.net.NetworkInterface;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -53,22 +48,6 @@ public final class WebAdmin {
         thread = new Thread(WebAdmin::serve, "web-admin");
         thread.setDaemon(true);
         thread.start();
-    }
-
-    /** Addresses under which the administration is reachable, e.g. http://192.168.1.20:8080 */
-    public static List<String> addresses() {
-        List<String> result = new ArrayList<>();
-        try {
-            for (NetworkInterface nic : Collections.list(NetworkInterface.getNetworkInterfaces())) {
-                if (!nic.isUp() || nic.isLoopback()) continue;
-                for (InetAddress address : Collections.list(nic.getInetAddresses())) {
-                    if (address instanceof Inet4Address) result.add("http://" + address.getHostAddress() + ":" + PORT);
-                }
-            }
-        } catch (IOException ignored) {
-            // No network yet.
-        }
-        return result;
     }
 
     private static void serve() {
