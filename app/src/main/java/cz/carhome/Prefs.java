@@ -42,6 +42,15 @@ final class Prefs {
         return true;
     }
 
+    /** Moves a pinned app one place up (-1) or down (+1); does nothing at the ends. */
+    static synchronized void movePin(Context c, String pkg, int delta) {
+        List<String> pins = pins(c);
+        int from = pins.indexOf(pkg), to = from + delta;
+        if (from < 0 || to < 0 || to >= pins.size()) return;
+        pins.add(to, pins.remove(from));
+        sp(c).edit().putString("pins", String.join("\n", pins)).apply();
+    }
+
     static Brightness.Mode brightnessMode(Context c) {
         return Brightness.Mode.valueOf(sp(c).getString("brightnessMode", Brightness.Mode.AUTO.name()));
     }

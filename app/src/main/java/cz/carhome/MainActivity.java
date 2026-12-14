@@ -52,6 +52,7 @@ public final class MainActivity extends Activity {
     private IconButton playButton;
     private View dimmer;
     private float appliedBrightness = -1f;
+    private boolean editing;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -88,6 +89,7 @@ public final class MainActivity extends Activity {
         Gps.stop();
         MediaWatcher.setOnChange(null);
         Brightness.setOnChange(null);
+        editing = false;
         dock.removeAllViews();
         mediaArt.setImageDrawable(null);
         stage.release();
@@ -142,7 +144,6 @@ public final class MainActivity extends Activity {
 
         dock = new LinearLayout(this);
         dock.setOrientation(LinearLayout.VERTICAL);
-        dock.setGravity(Gravity.CENTER_HORIZONTAL);
         row.addView(dock, new LinearLayout.LayoutParams(px(92), MATCH));
 
         LinearLayout centre = new LinearLayout(this);
@@ -287,37 +288,84 @@ public final class MainActivity extends Activity {
 
     // ---- state -----------------------------------------------------------------------------
 
+    /**
+     * Pinned apps, then the all-apps button. Holding that button switches to ordering: every app
+     * gets an up and a down arrow right next to it, and the button turns into a tick that ends it.
+     */
     private void buildDock() {
         dock.removeAllViews();
+        dock.getLayoutParams().width = editing ? ViewGroup.LayoutParams.WRAP_CONTENT : px(92);
         List<String> pins = Prefs.pins(this);
-        for (String pkg : pins) {
+        for (int i = 0; i < pins.size(); i++) {
+            String pkg = pins.get(i);
             try {
                 ImageView icon = new ImageView(this);
                 icon.setImageDrawable(getPackageManager().getApplicationIcon(pkg));
                 icon.setOnClickListener(v -> Apps.launch(this, pkg));
                 icon.setBackground(flat(26, CARD));
-                addDockItem(icon);
+                LinearLayout row = new LinearLayout(this);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.addView(pod(icon));
+                if (editing) {
+                    row.addView(arrow(IconButton.Kind.UP, pkg, -1, i > 0));
+                    row.addView(arrow(IconButton.Kind.DOWN, pkg, 1, i < pins.size() - 1));
+                }
+                addDockItem(row);
             } catch (PackageManager.NameNotFoundException e) {
                 // Uninstalled since it was pinned; skip.
             }
         }
-        View spacer = new View(this);
-        dock.addView(spacer, new LinearLayout.LayoutParams(1, 0, 1f));
-        IconButton all = new IconButton(this, IconButton.Kind.GRID, BLACK);
+        dock.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
+        IconButton all = new IconButton(this, editing ? IconButton.Kind.CHECK : IconButton.Kind.GRID, BLACK);
         all.setBackground(flat(26, YELLOW));
-        all.setOnClickListener(v -> startActivity(new Intent(this, AppDrawerActivity.class)));
-        addDockItem(all);
+        all.setOnClickListener(v -> {
+            if (editing) setEditing(false); else startActivity(new Intent(this, AppDrawerActivity.class));
+        });
+        all.setOnLongClickListener(v -> {
+            setEditing(!editing);
+            return true;
+        });
+        LinearLayout row = new LinearLayout(this);
+        row.addView(pod(all));
+        addDockItem(row);
     }
 
-    /** Every dock item is a 92 px rounded pod; icons keep a margin inside it. */
-    private void addDockItem(View item) {
+    private void setEditing(boolean on) {
+        editing = on;
+        buildDock();
+    }
+
+    /** A 92 px rounded pod; the icon keeps a margin inside it. */
+    private View pod(View item) {
         Ui.pressable(item);
         item.setPadding(px(14), px(14), px(14), px(14));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(92), px(92));
+        item.setLayoutParams(new LinearLayout.LayoutParams(px(92), px(92)));
+        return item;
+    }
+
+    private View arrow(IconButton.Kind kind, String pkg, int delta, boolean enabled) {
+        IconButton b = new IconButton(this, kind, YELLOW);
+        b.setBackground(flat(22, 0xFF26282E));
+        b.setPadding(px(14), px(26), px(14), px(26));
+        b.setAlpha(enabled ? 1f : 0.25f);
+        if (enabled) {
+            Ui.pressable(b);
+            b.setOnClickListener(v -> {
+                Prefs.movePin(this, pkg, delta);
+                buildDock();
+            });
+        }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(70), px(92));
+        lp.leftMargin = px(10);
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    private void addDockItem(View item) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = px(14);
         dock.addView(item, lp);
     }
-
     private void updateMedia() {
         MediaWatcher.Info info = MediaWatcher.info();
         if (!info.access) {

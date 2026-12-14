@@ -25,9 +25,9 @@ import android.widget.Toast;
 import java.util.List;
 
 /**
- * All apps, built for a display on the driver's right: Back, Up and Down sit on the left edge,
- * nearest the driver, in the same spot as the all-apps button on the home screen. Tap starts an
- * app, long press pins or unpins it on the home screen (deliberately not explained on screen).
+ * All apps, built for a display on the driver's right: the buttons sit on the left edge, nearest
+ * the driver, with Back in the same spot as the all-apps button on the home screen. Tap starts an
+ * app, long press pins or unpins it; the order of the pinned ones is set on the home screen.
  */
 public final class AppDrawerActivity extends Activity {
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
@@ -37,6 +37,7 @@ public final class AppDrawerActivity extends Activity {
     private List<ResolveInfo> apps;
     private List<String> pins;
     private BaseAdapter adapter;
+    private GridView grid;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -49,12 +50,12 @@ public final class AppDrawerActivity extends Activity {
         root.setBackgroundColor(Ui.BLACK);
         root.setPadding(px(28), px(28), px(28), px(32));
 
-        GridView grid = new GridView(this);
+        grid = new GridView(this);
         LinearLayout rail = new LinearLayout(this);
         rail.setOrientation(LinearLayout.VERTICAL);
         rail.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
-        rail.addView(railButton(IconButton.Kind.UP, Ui.CARD, Ui.YELLOW, v -> page(grid, -1)));
-        rail.addView(railButton(IconButton.Kind.DOWN, Ui.CARD, Ui.YELLOW, v -> page(grid, 1)));
+        rail.addView(railButton(IconButton.Kind.UP, Ui.CARD, Ui.YELLOW, v -> page(-1)));
+        rail.addView(railButton(IconButton.Kind.DOWN, Ui.CARD, Ui.YELLOW, v -> page(1)));
         rail.addView(railButton(IconButton.Kind.BACK, Ui.YELLOW, Ui.BLACK, v -> finish()));
         root.addView(rail, new LinearLayout.LayoutParams(px(92), MATCH));
 
@@ -63,7 +64,6 @@ public final class AppDrawerActivity extends Activity {
         LinearLayout.LayoutParams contentLp = new LinearLayout.LayoutParams(0, MATCH, 1f);
         contentLp.leftMargin = px(28);
         root.addView(content, contentLp);
-
 
         grid.setNumColumns(5);
         grid.setHorizontalSpacing(px(14));
@@ -111,11 +111,11 @@ public final class AppDrawerActivity extends Activity {
     private int px(float design) { return Math.round(design * u); }
 
     /** Scroll by almost a screen, so no swiping is needed while driving. */
-    private void page(GridView grid, int direction) {
+    private void page(int direction) {
         grid.smoothScrollBy(Math.round(direction * grid.getHeight() * 0.85f), 250);
     }
 
-    private View railButton(IconButton.Kind kind, int background, int icon, View.OnClickListener click) {
+    private IconButton railButton(IconButton.Kind kind, int background, int icon, View.OnClickListener click) {
         IconButton b = new IconButton(this, kind, icon);
         b.setBackground(Ui.flat(26 * u, background));
         b.setPadding(px(16), px(16), px(16), px(16));
@@ -133,7 +133,8 @@ public final class AppDrawerActivity extends Activity {
         t.setTextColor(color);
         t.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * u);
         t.setTypeface(Typeface.create("sans-serif", style));
-        t.setPadding(0, px(6), 0, px(6));
+        t.setSingleLine();
+        t.setEllipsize(TextUtils.TruncateAt.END);
         return t;
     }
 
@@ -163,8 +164,7 @@ public final class AppDrawerActivity extends Activity {
                 tile.addView(icon, new LinearLayout.LayoutParams(px(72), px(72)));
                 label = text("", 22, Typeface.NORMAL, 0xFFFFFFFF);
                 label.setGravity(Gravity.CENTER);
-                label.setSingleLine();
-                label.setEllipsize(TextUtils.TruncateAt.END);
+                label.setPadding(0, px(6), 0, px(6));
                 tile.addView(label, new LinearLayout.LayoutParams(MATCH, WRAP));
             } else {
                 icon = (ImageView) tile.getChildAt(0);
