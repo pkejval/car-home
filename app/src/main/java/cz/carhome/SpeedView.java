@@ -10,22 +10,25 @@ import android.view.View;
 import java.util.Map;
 
 /**
- * The dominant element: a huge flat speed number with a slim segmented bar below that lights
- * up from yellow through orange to red as the speed rises.
+ * The dominant element: a big speed number inside a 240 degree segmented arc. The arc runs from
+ * 0 to 200 km/h with 100 km/h straight up, lights up yellow, then orange above 90 and red above
+ * 130, and marks 50, 90 and 130 (town, road, motorway) with notches that appear once passed.
  */
 final class SpeedView extends View {
     // Drawn in a fixed 840x460 design space and scaled to fit.
-    private static final float DESIGN_W = 840f, DESIGN_H = 500f, CX = 420f;
-    private static final float BAR_LEFT = 90f, BAR_RIGHT = 750f, BAR_TOP = 414f, BAR_HEIGHT = 20f;
-    private static final int PILLS = 60;
-    private static final float MAX_KMH = 240f;
+    private static final float DESIGN_W = 840f, DESIGN_H = 500f, CX = 420f, CY = 250f;
+    private static final float RADIUS = 205f, STROKE = 22f;
+    private static final float MAX_KMH = 200f, DEG_PER_KMH = 1.2f, SEGMENT_KMH = 2f;
+    private static final int[] MARKS = {50, 90, 130};
     private static final int YELLOW = StageView.YELLOW, ORANGE = 0xFFFF7A00, RED = 0xFFFF3B2F, OFF = 0xFF212228;
+    private static final int DIM = 0xFF6E7480;
 
-    private final Paint number = text(0xFFFFFFFF, 330f, Typeface.create("sans-serif-black", Typeface.NORMAL));
+    private final Paint number = text(0xFFFFFFFF, 172f, Typeface.create("sans-serif-black", Typeface.NORMAL));
     private final Paint unit = text(YELLOW, 34f, Typeface.create("sans-serif-medium", Typeface.NORMAL));
     private final Paint extra = text(0xFFB8BCC4, 26f, Typeface.create("sans-serif", Typeface.NORMAL));
-    private final Paint pill = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final RectF rect = new RectF();
+    private final Paint arc = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint tick = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF oval = new RectF(CX - RADIUS, CY - RADIUS, CX + RADIUS, CY + RADIUS);
 
     private float target, shown;
     private boolean known;
@@ -34,6 +37,11 @@ final class SpeedView extends View {
         super(context);
         number.setLetterSpacing(-0.04f);
         unit.setLetterSpacing(0.3f);
+        arc.setStyle(Paint.Style.STROKE);
+        arc.setStrokeWidth(STROKE);
+        tick.setStyle(Paint.Style.STROKE);
+        tick.setStrokeWidth(6f);
+        tick.setStrokeCap(Paint.Cap.ROUND);
     }
 
     private static Paint text(int color, float size, Typeface face) {
@@ -66,18 +74,26 @@ final class SpeedView extends View {
         }
 
         number.setColor(known ? 0xFFFFFFFF : 0xFF34353B);
-        c.drawText(known ? Integer.toString(Math.round(shown)) : "--", CX, 318f, number);
-        unit.setColor(known ? YELLOW : 0xFF6E7480);
-        c.drawText(known ? "KM/H" : "BEZ GPS", CX, 370f, unit);
+        c.drawText(known ? Integer.toString(Math.round(shown)) : "--", CX, 280f, number);
+        unit.setColor(known ? YELLOW : DIM);
+        c.drawText(known ? "KM/H" : "BEZ GPS", CX, 352f, unit);
 
-        float lit = Math.min(shown, MAX_KMH) / MAX_KMH * PILLS;
-        float pitch = (BAR_RIGHT - BAR_LEFT) / PILLS, width = pitch * 0.68f;
-        for (int i = 0; i < PILLS; i++) {
-            float fill = Math.max(0f, Math.min(1f, lit - i));       // the last pill fades in
-            float x = BAR_LEFT + i * pitch;
-            rect.set(x, BAR_TOP, x + width, BAR_TOP + BAR_HEIGHT);
-            pill.setColor(fill > 0f ? withAlpha(heat(i / (float) (PILLS - 1)), fill) : OFF);
-            c.drawRoundRect(rect, width / 2f, width / 2f, pill);
+        // Arc: only what has been reached is drawn, fading in at the tip; colour follows the speed.
+        float sweep = SEGMENT_KMH * DEG_PER_KMH + 0.4f;        // slight overlap hides seams
+        for (float v = 0; known && v < Math.min(shown, MAX_KMH); v += SEGMENT_KMH) {
+            float fill = Math.min(1f, (shown - v) / SEGMENT_KMH);
+            arc.setColor(mix(0xFF000000, heat(v + SEGMENT_KMH / 2f), fill));
+            c.drawArc(oval, angle(v), sweep, false, arc);
+        }
+
+        // Notches at 50 / 90 / 130 appear only once the speed has passed them.
+        tick.setColor(0xFFFFFFFF);
+        for (int m : MARKS) {
+            if (!known || shown < m) continue;
+            double a = Math.toRadians(angle(m));
+            float cos = (float) Math.cos(a), sin = (float) Math.sin(a);
+            c.drawLine(CX + cos * (RADIUS - STROKE), CY + sin * (RADIUS - STROKE),
+                    CX + cos * (RADIUS + STROKE * 0.75f), CY + sin * (RADIUS + STROKE * 0.75f), tick);
         }
 
         StringBuilder line = new StringBuilder();
@@ -90,9 +106,16 @@ final class SpeedView extends View {
         if (line.length() > 0) c.drawText(line.toString(), CX, 486f, extra);
     }
 
-    /** Yellow up to about 150 km/h, then orange and red. */
-    private static int heat(float t) {
-        return t < 0.6f ? mix(YELLOW, ORANGE, t / 0.6f) : mix(ORANGE, RED, (t - 0.6f) / 0.4f);
+    /** Canvas angle in degrees (0 = 3 o'clock, clockwise): 100 km/h at the top, 1.2 degrees per km/h. */
+    private static float angle(float kmh) {
+        return -90f + (kmh - 100f) * DEG_PER_KMH;
+    }
+
+    /** Yellow up to 90 km/h, orange at 130, red at 200. */
+    private static int heat(float kmh) {
+        return kmh <= 90f ? YELLOW
+                : kmh <= 130f ? mix(YELLOW, ORANGE, (kmh - 90f) / 40f)
+                : mix(ORANGE, RED, (kmh - 130f) / 70f);
     }
 
     private static int mix(int a, int b, float t) {
@@ -100,9 +123,5 @@ final class SpeedView extends View {
         int g = Math.round(((a >> 8 & 255) * (1 - t)) + ((b >> 8 & 255) * t));
         int bl = Math.round(((a & 255) * (1 - t)) + ((b & 255) * t));
         return 0xFF000000 | r << 16 | g << 8 | bl;
-    }
-
-    private static int withAlpha(int color, float alpha) {
-        return mix(OFF, color, alpha);
     }
 }

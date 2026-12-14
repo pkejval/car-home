@@ -157,6 +157,8 @@ public final class MainActivity extends Activity {
         row.addView(centre, centreLp);
         speed = new SpeedView(this);
         centre.addView(speed, new LinearLayout.LayoutParams(MATCH, 0, 1f));
+        // The centre column sits between the dock and the clock column; shift the gauge to the middle of the screen.
+        speed.setTranslationX(px(95));
         centre.addView(buildMedia(), new LinearLayout.LayoutParams(MATCH, px(150)));
 
         row.addView(buildRight(), new LinearLayout.LayoutParams(px(300), MATCH));

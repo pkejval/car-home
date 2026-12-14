@@ -6,6 +6,7 @@ import android.app.job.JobScheduler;
 import android.app.job.JobService;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.pm.ApplicationInfo;
 import android.util.Log;
 
 import org.json.JSONException;
@@ -23,6 +24,11 @@ public final class UpdateJob extends JobService {
     /** Safe to call repeatedly: an already scheduled job is left alone. */
     public static void schedule(Context context) {
         JobScheduler scheduler = context.getSystemService(JobScheduler.class);
+        boolean debug = (context.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        if (debug) {                                    // a development build must never replace itself
+            scheduler.cancel(ID);
+            return;
+        }
         if (scheduler.getPendingJob(ID) != null) return;
         scheduler.schedule(new JobInfo.Builder(ID, new ComponentName(context, UpdateJob.class))
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
