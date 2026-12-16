@@ -1,6 +1,7 @@
 package cz.carhome;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
@@ -95,6 +96,8 @@ public final class AppDrawerActivity extends Activity {
             content.addView(action("Povolit aktualizace z webu", new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                     Uri.parse("package:" + getPackageName()))));
         }
+        // Units often hide the way to USB/Wi-Fi debugging; this opens it directly.
+        content.addView(action("Vývojářské možnosti (ADB)", new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)));
         setContentView(root);
     }
 
@@ -142,7 +145,14 @@ public final class AppDrawerActivity extends Activity {
     private TextView action(String label, Intent intent) {
         TextView t = text(label, 24, Typeface.BOLD, Ui.YELLOW);
         t.setPadding(0, px(14), 0, px(14));
-        t.setOnClickListener(v -> startActivity(intent));
+        t.setOnClickListener(v -> {
+            try {
+                startActivity(intent);
+            } catch (ActivityNotFoundException e) {
+                // A unit may ship without this screen; the general settings are the next best thing.
+                try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (ActivityNotFoundException ignored) { /* none at all */ }
+            }
+        });
         return t;
     }
 
