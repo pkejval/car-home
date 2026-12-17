@@ -20,7 +20,7 @@ final class SpeedView extends View {
     private static final float RADIUS = 222f, STROKE = 18f;
     private static final float MAX_KMH = 200f, DEG_PER_KMH = 1.2f, SEGMENT_KMH = 2f;
     private static final int[] MARKS = {50, 90, 130};
-    private static final int YELLOW = StageView.YELLOW, ORANGE = 0xFFFF7A00, RED = 0xFFFF3B2F, OFF = 0xFF212228;
+    private static final int YELLOW = StageView.YELLOW, ORANGE = 0xFFFF6A00, RED = 0xFFFF1F1F, HOT = 0xFFFF0A5A, OFF = 0xFF212228;
     private static final int DIM = 0xFF6E7480;
 
     private final Paint number = text(0xFFFFFFFF, 214f, Typeface.create("sans-serif-black", Typeface.ITALIC));
@@ -74,7 +74,8 @@ final class SpeedView extends View {
             shown = target;
         }
 
-        number.setColor(known ? 0xFFFFFFFF : 0xFF34353B);
+        // Above 90 the digits take on the heat colour of the arc, fully so from 130.
+        number.setColor(known ? mix(0xFFFFFFFF, heat(shown), Math.max(0f, Math.min(1f, (shown - 90f) / 40f))) : 0xFF34353B);
         c.drawText(known ? Integer.toString(Math.round(shown)) : "--", CX - 30f, 318f, number);   // the slant pushes the digits right; pull them back to the ring's centre
         unit.setColor(known ? YELLOW : DIM);
         c.drawText(known ? "KM/H" : "BEZ GPS", CX, 382f, unit);
@@ -114,11 +115,12 @@ final class SpeedView extends View {
         return -90f + (kmh - 100f) * DEG_PER_KMH;
     }
 
-    /** Yellow up to 90 km/h, orange at 130, red at 200. */
+    /** Yellow up to 90 km/h, then quickly orange (110), red (130) and a hot crimson at 200. */
     private static int heat(float kmh) {
         return kmh <= 90f ? YELLOW
-                : kmh <= 130f ? mix(YELLOW, ORANGE, (kmh - 90f) / 40f)
-                : mix(ORANGE, RED, (kmh - 130f) / 70f);
+                : kmh <= 110f ? mix(YELLOW, ORANGE, (kmh - 90f) / 20f)
+                : kmh <= 130f ? mix(ORANGE, RED, (kmh - 110f) / 20f)
+                : mix(RED, HOT, Math.min(1f, (kmh - 130f) / 70f));
     }
 
     private static int mix(int a, int b, float t) {
