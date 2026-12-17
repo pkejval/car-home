@@ -12,7 +12,9 @@ final class IconButton extends View {
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
+    private final android.graphics.RectF ring = new android.graphics.RectF();
     private Kind kind;
+    private float progress = -1f;
 
     IconButton(Context context, Kind kind, int color) {
         super(context);
@@ -27,7 +29,29 @@ final class IconButton extends View {
         }
     }
 
+    /** Track position as a ring around the button, 0 to 1; negative hides it. */
+    void setProgress(float value) {
+        if (Math.abs(value - progress) > 0.002f) {
+            progress = value;
+            invalidate();
+        }
+    }
+
     @Override protected void onDraw(Canvas c) {
+        if (progress >= 0f) {
+            float w = Math.min(getWidth(), getHeight()) * 0.05f;
+            ring.set(w / 2f, w / 2f, getWidth() - w / 2f, getHeight() - w / 2f);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(w);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            int color = paint.getColor();
+            paint.setColor(0xFF3A3C44);
+            c.drawArc(ring, 0, 360, false, paint);
+            paint.setColor(Ui.YELLOW);
+            c.drawArc(ring, -90, 360 * progress, false, paint);
+            paint.setColor(color);
+            paint.setStyle(Paint.Style.FILL);
+        }
         float s = Math.min(getWidth(), getHeight()) / 100f;
         c.translate((getWidth() - 100 * s) / 2f, (getHeight() - 100 * s) / 2f);
         c.scale(s, s);

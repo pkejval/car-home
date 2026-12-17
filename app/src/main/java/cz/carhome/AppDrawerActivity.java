@@ -57,7 +57,7 @@ public final class AppDrawerActivity extends Activity {
         rail.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
         rail.addView(railButton(IconButton.Kind.UP, Ui.CARD, Ui.YELLOW, v -> page(-1)));
         rail.addView(railButton(IconButton.Kind.DOWN, Ui.CARD, Ui.YELLOW, v -> page(1)));
-        rail.addView(railButton(IconButton.Kind.BACK, Ui.YELLOW, Ui.BLACK, v -> finish()));
+        rail.addView(railButton(IconButton.Kind.BACK, Ui.YELLOW, Ui.BLACK, v -> goHome()));
         root.addView(rail, new LinearLayout.LayoutParams(px(92), MATCH));
 
         LinearLayout content = new LinearLayout(this);
@@ -88,6 +88,11 @@ public final class AppDrawerActivity extends Activity {
         });
         content.addView(grid, new LinearLayout.LayoutParams(MATCH, 0, 1f));
 
+        ResolveInfo home = getPackageManager().resolveActivity(
+                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY);
+        if (home == null || !getPackageName().equals(home.activityInfo.packageName)) {
+            content.addView(action("Nastavit Car Home jako výchozí domovskou aplikaci", new Intent(Settings.ACTION_HOME_SETTINGS)));
+        }
         if (!Brightness.canWriteSystem(this)) {
             content.addView(action("Povolit řízení jasu celého systému", new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS,
                     Uri.parse("package:" + getPackageName()))));
@@ -106,6 +111,15 @@ public final class AppDrawerActivity extends Activity {
         }
         setContentView(root);
     }
+
+    /** Home is destroyed while this screen is up (see MainActivity.onStop), so Back has to start it again. */
+    private void goHome() {
+        startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP));
+        finish();
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed() { goHome(); }
 
     @Override protected void onResume() {
         super.onResume();

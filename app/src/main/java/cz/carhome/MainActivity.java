@@ -36,6 +36,7 @@ public final class MainActivity extends Activity {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             speed.setSpeed(CarData.speed());
+            updateProgress();
             handler.postDelayed(this, 1000);
         }
     };
@@ -45,7 +46,8 @@ public final class MainActivity extends Activity {
     private SpeedView speed;
     private LinearLayout dock;
     private View mediaStrip;
-    private TextView mediaTitle, weatherGlyph, weatherTemp, weatherText;
+    private TextView mediaTitle, weatherTemp, weatherText, placeText, headingText;
+    private WeatherIcon weatherIcon;
     private IconButton playButton;
     private View dimmer;
     private float appliedBrightness = -1f;
@@ -73,10 +75,13 @@ public final class MainActivity extends Activity {
         Brightness.setOnChange(this::applyBrightness);
         applyBrightness();
         Gps.start(this);
+        Gps.setOnFix(() -> { speed.setSpeed(CarData.speed()); updateTrip(); });
+        Place.setOnChange(this::updateTrip);
         Weather.start(this, this::updateWeather);
         buildDock();
         updateMedia();
         updateWeather();
+        updateTrip();
         tick.run();
     }
 
@@ -84,6 +89,8 @@ public final class MainActivity extends Activity {
     @Override protected void onStop() {
         handler.removeCallbacks(tick);
         Weather.stop();
+        Gps.setOnFix(null);
+        Place.setOnChange(null);
         Gps.stop();
         MediaWatcher.setOnChange(null);
         Brightness.setOnChange(null);
@@ -154,12 +161,12 @@ public final class MainActivity extends Activity {
         speed = new SpeedView(this);
         centre.addView(speed, new LinearLayout.LayoutParams(MATCH, 0, 1f));
         // The centre column sits between the dock and the clock column; shift the gauge to the middle of the screen.
-        speed.setTranslationX(px(95));
+        speed.setTranslationX(px(104));
         View media = buildMedia();
-        LinearLayout.LayoutParams mediaLp = new LinearLayout.LayoutParams(px(600), px(84));
+        LinearLayout.LayoutParams mediaLp = new LinearLayout.LayoutParams(WRAP, px(88));
         mediaLp.gravity = Gravity.CENTER_HORIZONTAL;
         centre.addView(media, mediaLp);
-        media.setTranslationX(px(95));
+        media.setTranslationX(px(104));
         mediaStrip = media;
 
         row.addView(buildRight(), new LinearLayout.LayoutParams(px(300), MATCH));
@@ -175,20 +182,21 @@ public final class MainActivity extends Activity {
     private View buildMedia() {
         LinearLayout card = new LinearLayout(this);
         card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(px(10), px(8), px(30), px(8));
+        card.setPadding(px(6), px(6), px(34), px(6));
         card.setBackground(flat(42, CARD));
         card.setOnClickListener(v -> {
             if (!MediaWatcher.info().access) startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
         });
 
-        playButton = control(IconButton.Kind.PLAY, BLACK, 68, YELLOW, MediaWatcher::playPause);
+        playButton = control(IconButton.Kind.PLAY, BLACK, 76, YELLOW, MediaWatcher::playPause);
         card.addView(playButton);
 
         mediaTitle = label(28, Color.WHITE, Typeface.NORMAL);
         mediaTitle.setSingleLine();
         mediaTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        mediaTitle.setPadding(px(20), 0, 0, 0);
-        card.addView(mediaTitle, new LinearLayout.LayoutParams(0, WRAP, 1f));
+        mediaTitle.setPadding(px(22), 0, 0, 0);
+        mediaTitle.setMaxWidth(px(560));
+        card.addView(mediaTitle, new LinearLayout.LayoutParams(WRAP, WRAP));
         return card;
     }
 
@@ -200,7 +208,8 @@ public final class MainActivity extends Activity {
             GradientDrawable disc = new GradientDrawable();
             disc.setShape(GradientDrawable.OVAL);
             disc.setColor(circle);
-            button.setBackground(disc);
+            // Inset, so the progress ring has room around the disc.
+            button.setBackground(new android.graphics.drawable.InsetDrawable(disc, px(7)));
         }
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(size), px(size));
         lp.setMargins(px(4), 0, px(4), 0);
@@ -220,8 +229,8 @@ public final class MainActivity extends Activity {
         weather.setGravity(Gravity.CENTER_VERTICAL);
         weather.setPadding(px(22), px(18), px(26), px(18));
         weather.setBackground(flat(36, CARD));
-        weatherGlyph = label(76, Color.WHITE, Typeface.NORMAL);
-        weather.addView(weatherGlyph, new LinearLayout.LayoutParams(WRAP, WRAP));
+        weatherIcon = new WeatherIcon(this);
+        weather.addView(weatherIcon, new LinearLayout.LayoutParams(px(96), px(96)));
 
         LinearLayout values = new LinearLayout(this);
         values.setOrientation(LinearLayout.VERTICAL);
@@ -237,6 +246,15 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, WRAP);
         lp.topMargin = px(36);
         column.addView(weather, lp);
+
+        placeText = label(32, Color.WHITE, Typeface.BOLD);
+        placeText.setGravity(Gravity.END);
+        headingText = label(24, MUTED, Typeface.NORMAL);
+        headingText.setGravity(Gravity.END);
+        LinearLayout.LayoutParams placeLp = new LinearLayout.LayoutParams(MATCH, WRAP);
+        placeLp.topMargin = px(22);
+        column.addView(placeText, placeLp);
+        column.addView(headingText, new LinearLayout.LayoutParams(MATCH, WRAP));
         return column;
     }
 
@@ -355,11 +373,25 @@ public final class MainActivity extends Activity {
                 : info.title == null ? info.app
                 : info.artist == null ? info.title : info.title + "  ·  " + info.artist);
         playButton.setKind(info.playing ? IconButton.Kind.PAUSE : IconButton.Kind.PLAY);
+        updateProgress();
+    }
+
+    private void updateProgress() {
+        playButton.setProgress(MediaWatcher.info().progress());
+    }
+
+    /** Nearest town and direction of travel, shown under the weather once the GPS knows them. */
+    private void updateTrip() {
+        String place = Place.name(), heading = Gps.heading();
+        placeText.setText(place == null ? "" : place);
+        placeText.setVisibility(place == null ? View.GONE : View.VISIBLE);
+        headingText.setText(heading == null ? "" : "Směr " + heading);
+        headingText.setVisibility(heading == null ? View.GONE : View.VISIBLE);
     }
 
     private void updateWeather() {
         Weather.Now now = Weather.now();
-        weatherGlyph.setText(now == null ? "" : now.glyph);
+        if (now != null) weatherIcon.set(now.kind, now.day);
         weatherTemp.setText(now == null ? "--°" : now.temp + "°");
         weatherText.setText(now == null ? "Počasí se načítá" : now.text);
     }

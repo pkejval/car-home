@@ -20,8 +20,12 @@ import java.util.Locale;
 final class Weather {
     static final class Now {
         final int temp;
-        final String glyph, text;
-        Now(int temp, String glyph, String text) { this.temp = temp; this.glyph = glyph; this.text = text; }
+        final WeatherIcon.Kind kind;
+        final boolean day;
+        final String text;
+        Now(int temp, WeatherIcon.Kind kind, boolean day, String text) {
+            this.temp = temp; this.kind = kind; this.day = day; this.text = text;
+        }
     }
 
     private static final long PERIOD_MS = 15 * 60_000L;
@@ -70,7 +74,7 @@ final class Weather {
             JSONObject current = new JSONObject(read(url)).getJSONObject("current");
             int code = current.getInt("weather_code");
             boolean day = current.getInt("is_day") == 1;
-            now = new Now((int) Math.round(current.getDouble("temperature_2m")), glyph(code, day), text(code));
+            now = new Now((int) Math.round(current.getDouble("temperature_2m")), kind(code), day, text(code));
             MAIN.post(() -> { if (onChange != null) onChange.run(); });
         } catch (Exception e) {
             // Keep showing the previous value; the next poll tries again.
@@ -78,8 +82,9 @@ final class Weather {
         }
     }
 
-    private static String read(String address) throws IOException {
+    static String read(String address) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
+        connection.setRequestProperty("User-Agent", "car-home");   // Nominatim insists on one
         connection.setConnectTimeout(10_000);
         connection.setReadTimeout(15_000);
         try {
@@ -98,15 +103,15 @@ final class Weather {
     }
 
     // WMO weather interpretation codes.
-    private static String glyph(int code, boolean day) {
-        if (code == 0) return day ? "☀️" : "🌙";
-        if (code <= 2) return day ? "🌤️" : "☁️";
-        if (code == 3) return "☁️";
-        if (code <= 48) return "🌫️";
-        if (code <= 57) return "🌦️";
-        if (code <= 67 || (code >= 80 && code <= 82)) return "🌧️";
-        if (code <= 77 || code == 85 || code == 86) return "❄️";
-        return "⛈️";
+    private static WeatherIcon.Kind kind(int code) {
+        if (code == 0) return WeatherIcon.Kind.CLEAR;
+        if (code <= 2) return WeatherIcon.Kind.PARTLY;
+        if (code == 3) return WeatherIcon.Kind.CLOUDY;
+        if (code <= 48) return WeatherIcon.Kind.FOG;
+        if (code <= 57) return WeatherIcon.Kind.DRIZZLE;
+        if (code <= 67 || (code >= 80 && code <= 82)) return WeatherIcon.Kind.RAIN;
+        if (code <= 77 || code == 85 || code == 86) return WeatherIcon.Kind.SNOW;
+        return WeatherIcon.Kind.STORM;
     }
 
     private static String text(int code) {

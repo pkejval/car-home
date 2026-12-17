@@ -16,11 +16,25 @@ final class Gps implements LocationListener {
     private static Context app;
     private static boolean on;
     private static volatile Location last;
+    private static volatile Runnable onFix;
+    private static volatile float bearing = Float.NaN;
+    private static float smooth = Float.NaN;
+    private static final String[] COMPASS = {"sever", "severovýchod", "východ", "jihovýchod",
+            "jih", "jihozápad", "západ", "severozápad"};
 
     private Gps() { }
 
     /** Last fix since the process started, or null. */
     static Location last() { return last; }
+
+    /** Called on the main thread after every fix; null detaches the dashboard. */
+    static void setOnFix(Runnable change) { onFix = change; }
+
+    /** Direction of travel as a word, or null while standing or without a fix. */
+    static String heading() {
+        float b = bearing;
+        return Float.isNaN(b) ? null : COMPASS[Math.round(b / 45f) % 8];
+    }
 
     static synchronized void start(Context context) {
         if (on || context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
@@ -40,13 +54,29 @@ final class Gps implements LocationListener {
         if (!on) return;
         ((LocationManager) app.getSystemService(Context.LOCATION_SERVICE)).removeUpdates(INSTANCE);
         on = false;
+        smooth = Float.NaN;
+        bearing = Float.NaN;
     }
 
     @Override public void onLocationChanged(Location location) {
         last = location;
         float kmh = location.hasSpeed() ? location.getSpeed() * 3.6f : Float.NaN;
-        // Standing still, GPS reports a few km/h of noise.
-        CarData.setSpeed(kmh < 2f ? 0f : kmh);
+        if (Float.isNaN(kmh)) {
+            smooth = Float.NaN;
+            CarData.setSpeed(kmh);
+        } else {
+            // Standing still, GPS reports a few km/h of noise. Between fixes the reading jitters by a
+            // km/h or two: average it, but follow real braking and acceleration at once.
+            float raw = kmh < 2f ? 0f : kmh;
+            smooth = Float.isNaN(smooth) || Math.abs(raw - smooth) > 10f || (raw == 0f && smooth < 6f)
+                    ? raw : smooth + (raw - smooth) * 0.5f;
+            CarData.setSpeed(smooth);
+        }
+        // The bearing is meaningless at a crawl; keep the last good one.
+        if (kmh >= 6f && location.hasBearing()) bearing = location.getBearing();
+        Place.update(location);
+        Runnable change = onFix;
+        if (change != null) change.run();
     }
 
     @Override public void onStatusChanged(String provider, int status, Bundle extras) { }

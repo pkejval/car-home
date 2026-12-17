@@ -9,6 +9,7 @@ import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 
 import java.util.List;
 
@@ -18,14 +19,25 @@ final class MediaWatcher {
     static final class Info {
         final boolean access, playing;
         final String app, title, artist;
-        Info(boolean access, boolean playing, String app, String title, String artist) {
+        final long duration, position, updated;
+        final float rate;
+        Info(boolean access, boolean playing, String app, String title, String artist,
+                long duration, long position, long updated, float rate) {
             this.access = access; this.playing = playing; this.app = app; this.title = title;
-            this.artist = artist;
+            this.artist = artist; this.duration = duration; this.position = position;
+            this.updated = updated; this.rate = rate;
+        }
+
+        /** How far into the track we are, 0 to 1, or -1 for a live stream or when the player does not say. */
+        float progress() {
+            if (duration <= 0 || position < 0) return -1f;
+            long at = playing ? position + (long) ((SystemClock.elapsedRealtime() - updated) * rate) : position;
+            return Math.max(0f, Math.min(1f, at / (float) duration));
         }
     }
 
-    private static final Info NO_ACCESS = new Info(false, false, null, null, null);
-    private static final Info IDLE = new Info(true, false, null, null, null);
+    private static final Info NO_ACCESS = new Info(false, false, null, null, null, 0, -1, 0, 0f);
+    private static final Info IDLE = new Info(true, false, null, null, null, 0, -1, 0, 0f);
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static Context app;
@@ -101,7 +113,11 @@ final class MediaWatcher {
             info = new Info(true, state != null && state.getState() == PlaybackState.STATE_PLAYING,
                     label(controller.getPackageName()),
                     text(meta, MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE),
-                    text(meta, MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM_ARTIST));
+                    text(meta, MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM_ARTIST),
+                    meta == null ? 0 : meta.getLong(MediaMetadata.METADATA_KEY_DURATION),
+                    state == null ? -1 : state.getPosition(),
+                    state == null ? 0 : state.getLastPositionUpdateTime(),
+                    state == null ? 0f : state.getPlaybackSpeed());
         }
         notifyChange();
     }
