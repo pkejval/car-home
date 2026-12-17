@@ -16,14 +16,14 @@ import java.util.Map;
  */
 final class SpeedView extends View {
     // Drawn in a fixed 840x460 design space and scaled to fit.
-    private static final float DESIGN_W = 840f, DESIGN_H = 500f, CX = 420f, CY = 250f;
-    private static final float RADIUS = 205f, STROKE = 22f;
+    private static final float DESIGN_W = 540f, DESIGN_H = 500f, CX = 270f, CY = 252f;
+    private static final float RADIUS = 222f, STROKE = 18f;
     private static final float MAX_KMH = 200f, DEG_PER_KMH = 1.2f, SEGMENT_KMH = 2f;
     private static final int[] MARKS = {50, 90, 130};
     private static final int YELLOW = StageView.YELLOW, ORANGE = 0xFFFF7A00, RED = 0xFFFF3B2F, OFF = 0xFF212228;
     private static final int DIM = 0xFF6E7480;
 
-    private final Paint number = text(0xFFFFFFFF, 206f, Typeface.create("sans-serif-black", Typeface.ITALIC));
+    private final Paint number = text(0xFFFFFFFF, 214f, Typeface.create("sans-serif-black", Typeface.ITALIC));
     private final Paint unit = text(YELLOW, 34f, Typeface.create("sans-serif-medium", Typeface.NORMAL));
     private final Paint extra = text(0xFFB8BCC4, 26f, Typeface.create("sans-serif", Typeface.NORMAL));
     private final Paint arc = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -75,11 +75,13 @@ final class SpeedView extends View {
         }
 
         number.setColor(known ? 0xFFFFFFFF : 0xFF34353B);
-        c.drawText(known ? Integer.toString(Math.round(shown)) : "--", CX - 6f, 304f, number);
+        c.drawText(known ? Integer.toString(Math.round(shown)) : "--", CX - 30f, 318f, number);   // the slant pushes the digits right; pull them back to the ring's centre
         unit.setColor(known ? YELLOW : DIM);
-        c.drawText(known ? "KM/H" : "BEZ GPS", CX, 372f, unit);
+        c.drawText(known ? "KM/H" : "BEZ GPS", CX, 382f, unit);
 
-        // Arc: only what has been reached is drawn, fading in at the tip; colour follows the speed.
+        // Fixed empty ring, filled by the speed: the part reached fades in at the tip and follows the heat colour.
+        arc.setColor(OFF);
+        c.drawArc(oval, angle(0), MAX_KMH * DEG_PER_KMH, false, arc);
         float sweep = SEGMENT_KMH * DEG_PER_KMH + 0.4f;        // slight overlap hides seams
         for (float v = 0; known && v < Math.min(shown, MAX_KMH); v += SEGMENT_KMH) {
             float fill = Math.min(1f, (shown - v) / SEGMENT_KMH);
@@ -104,7 +106,7 @@ final class SpeedView extends View {
                 line.append(e.getKey()).append(' ').append(e.getValue());
             }
         }
-        if (line.length() > 0) c.drawText(line.toString(), CX, 486f, extra);
+        if (line.length() > 0) c.drawText(line.toString(), CX, 484f, extra);
     }
 
     /** Canvas angle in degrees (0 = 3 o'clock, clockwise): 100 km/h at the top, 1.2 degrees per km/h. */
