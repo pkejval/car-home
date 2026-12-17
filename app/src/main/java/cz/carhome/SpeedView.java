@@ -74,8 +74,7 @@ final class SpeedView extends View {
             shown = target;
         }
 
-        // Above 90 the digits take on the heat colour of the arc, fully so from 130.
-        number.setColor(known ? mix(0xFFFFFFFF, heat(shown), Math.max(0f, Math.min(1f, (shown - 90f) / 40f))) : 0xFF34353B);
+        number.setColor(known ? 0xFFFFFFFF : 0xFF34353B);
         c.drawText(known ? Integer.toString(Math.round(shown)) : "--", CX - 30f, 318f, number);   // the slant pushes the digits right; pull them back to the ring's centre
         unit.setColor(known ? YELLOW : DIM);
         c.drawText(known ? "KM/H" : "BEZ GPS", CX, 382f, unit);

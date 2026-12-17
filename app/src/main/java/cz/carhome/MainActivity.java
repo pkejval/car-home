@@ -191,8 +191,10 @@ public final class MainActivity extends Activity {
         playButton = control(IconButton.Kind.PLAY, BLACK, 76, YELLOW, MediaWatcher::playPause);
         card.addView(playButton);
 
-        mediaTitle = label(28, Color.WHITE, Typeface.NORMAL);
-        mediaTitle.setSingleLine();
+        mediaTitle = label(26, Color.WHITE, Typeface.NORMAL);
+        mediaTitle.setSingleLine(false);
+        mediaTitle.setMaxLines(2);          // song above, artist below; a long title wraps instead of being cut
+        mediaTitle.setGravity(Gravity.CENTER);
         mediaTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
         mediaTitle.setPadding(px(22), 0, 0, 0);
         mediaTitle.setMaxWidth(px(560));
@@ -247,9 +249,11 @@ public final class MainActivity extends Activity {
         lp.topMargin = px(36);
         column.addView(weather, lp);
 
-        placeText = label(32, Color.WHITE, Typeface.BOLD);
+        placeText = label(42, Color.WHITE, Typeface.BOLD);
+        placeText.setSingleLine(false);
+        placeText.setMaxLines(2);
         placeText.setGravity(Gravity.END);
-        headingText = label(24, MUTED, Typeface.NORMAL);
+        headingText = label(30, YELLOW, Typeface.NORMAL);
         headingText.setGravity(Gravity.END);
         LinearLayout.LayoutParams placeLp = new LinearLayout.LayoutParams(MATCH, WRAP);
         placeLp.topMargin = px(22);
@@ -371,7 +375,7 @@ public final class MainActivity extends Activity {
         if (idle) return;
         mediaTitle.setText(!info.access ? "Povolit přístup k médiím"
                 : info.title == null ? info.app
-                : info.artist == null ? info.title : info.title + "  ·  " + info.artist);
+                : info.artist == null ? info.title : info.title + "\n" + info.artist);
         playButton.setKind(info.playing ? IconButton.Kind.PAUSE : IconButton.Kind.PLAY);
         updateProgress();
     }
