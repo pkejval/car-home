@@ -48,7 +48,7 @@ public final class MainActivity extends Activity {
     private SpeedView speed;
     private LinearLayout dock;
     private View mediaStrip;
-    private TextView mediaTitle, weatherTemp, weatherText, placeText, headingText;
+    private TextView mediaTitle, weatherTemp, weatherText;
     private WeatherIcon weatherIcon;
     private StatusView status;
     private boolean driving;
@@ -149,13 +149,6 @@ public final class MainActivity extends Activity {
 
     private int px(float design) { return Math.round(design * u); }
 
-    private android.widget.FrameLayout.LayoutParams statusParams() {
-        android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(px(360), px(40),
-                Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        lp.topMargin = px(6);
-        return lp;
-    }
-
     /** Moving (from 8 km/h) the stripes are veiled; they return when the car has stopped (under 3). */
     private void updateDriving() {
         float kmh = CarData.speed();
@@ -192,9 +185,6 @@ public final class MainActivity extends Activity {
         mediaStrip = media;
 
         row.addView(buildRight(), new LinearLayout.LayoutParams(px(300), MATCH));
-
-        status = new StatusView(this, u);
-        stage.addView(status, statusParams());
 
         // Warm veil over everything; its alpha follows the time of day.
         dimmer = new View(this);
@@ -249,6 +239,8 @@ public final class MainActivity extends Activity {
         column.setOrientation(LinearLayout.VERTICAL);
         column.setGravity(Gravity.END);
 
+        status = new StatusView(this, u);
+        column.addView(status, new LinearLayout.LayoutParams(MATCH, px(40)));
         column.addView(clock("HH:mm", 120, Color.WHITE, Typeface.BOLD));
         column.addView(clock("EEEE d. MMMM", 27, YELLOW, Typeface.NORMAL));
 
@@ -273,17 +265,6 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, WRAP);
         lp.topMargin = px(36);
         column.addView(weather, lp);
-
-        placeText = label(42, Color.WHITE, Typeface.BOLD);
-        placeText.setSingleLine(false);
-        placeText.setMaxLines(2);
-        placeText.setGravity(Gravity.END);
-        headingText = label(30, YELLOW, Typeface.NORMAL);
-        headingText.setGravity(Gravity.END);
-        LinearLayout.LayoutParams placeLp = new LinearLayout.LayoutParams(MATCH, WRAP);
-        placeLp.topMargin = px(22);
-        column.addView(placeText, placeLp);
-        column.addView(headingText, new LinearLayout.LayoutParams(MATCH, WRAP));
         return column;
     }
 
@@ -409,13 +390,9 @@ public final class MainActivity extends Activity {
         playButton.setProgress(MediaWatcher.info().progress());
     }
 
-    /** Nearest town and direction of travel, shown under the weather once the GPS knows them. */
+    /** Nearest town and direction of travel, shown under the speed once the GPS knows them. */
     private void updateTrip() {
-        String place = Place.name(), heading = Gps.heading();
-        placeText.setText(place == null ? "" : place);
-        placeText.setVisibility(place == null ? View.GONE : View.VISIBLE);
-        headingText.setText(heading == null ? "" : "Směr " + heading);
-        headingText.setVisibility(heading == null ? View.GONE : View.VISIBLE);
+        speed.setTrip(Place.name(), Gps.heading());
     }
 
     private void updateWeather() {

@@ -17,7 +17,7 @@ import java.util.Map;
  */
 final class SpeedView extends View {
     // Drawn in a fixed 840x460 design space and scaled to fit.
-    private static final float DESIGN_W = 540f, DESIGN_H = 500f, CX = 270f, CY = 252f;
+    private static final float DESIGN_W = 540f, DESIGN_H = 510f, CX = 270f, CY = 252f;
     private static final float RADIUS = 222f, STROKE = 18f;
     private static final float MAX_KMH = 200f, DEG_PER_KMH = 1.2f, SEGMENT_KMH = 2f;
     private static final int[] MARKS = {50, 90, 130};
@@ -32,8 +32,11 @@ final class SpeedView extends View {
     private final RectF oval = new RectF(CX - RADIUS, CY - RADIUS, CX + RADIUS, CY + RADIUS);
 
     private final Paint mark = text(0xFFFFFFFF, 34f, Typeface.create("sans-serif-black", Typeface.ITALIC));
-    private final long[] popAt = new long[MARKS.length];
-    private final boolean[] reached = new boolean[MARKS.length];
+    private final Paint place = text(0xFFFFFFFF, 44f, Typeface.create("sans-serif", Typeface.BOLD));
+    private final Paint heading = text(YELLOW, 30f, Typeface.create("sans-serif", Typeface.NORMAL));
+    private String placeName, headingText;
+    private long popAt;
+    private int lit = -1;
     private float target, shown;
     private boolean known;
 
@@ -59,6 +62,13 @@ final class SpeedView extends View {
         return p;
     }
 
+    /** Nearest town and direction of travel under the speed; either may be null. */
+    void setTrip(String placeName, String headingText) {
+        this.placeName = placeName;
+        this.headingText = headingText;
+        invalidate();
+    }
+
     /** @param kmh speed, or NaN when unknown. */
     void setSpeed(float kmh) {
         known = !Float.isNaN(kmh);
@@ -82,7 +92,7 @@ final class SpeedView extends View {
         number.setColor(known ? 0xFFFFFFFF : 0xFF34353B);
         c.drawText(known ? Integer.toString(Math.round(shown)) : "--", CX - 30f, 318f, number);   // the slant pushes the digits right; pull them back to the ring's centre
         unit.setColor(known ? YELLOW : DIM);
-        c.drawText(known ? "KM/H" : "BEZ GPS", CX, 382f, unit);
+        c.drawText(known ? "KM/H" : "BEZ GPS", CX, 374f, unit);
 
         // Fixed empty ring, filled by the speed: the part reached fades in at the tip and follows the heat colour.
         arc.setColor(OFF);
@@ -94,23 +104,23 @@ final class SpeedView extends View {
             c.drawArc(oval, angle(v), sweep, false, arc);
         }
 
-        // Notches at 50 / 90 / 130 sit in the colour of the empty ring; reaching one lights it up and
-        // pops its number inside the ring in the heat colour of that speed.
+        // Notches at 50 / 90 / 130 sit in the colour of the empty ring. Only the highest one reached is
+        // lit and shows its number, popping in the heat colour of that speed; lower ones are dimmed.
         long now = SystemClock.uptimeMillis();
-        boolean popping = false;
+        int top = -1;
+        for (int i = 0; known && i < MARKS.length; i++) if (shown >= MARKS[i]) top = i;
+        if (top != lit && top >= 0) popAt = now;
+        lit = top;
         for (int i = 0; i < MARKS.length; i++) {
             int m = MARKS[i];
-            boolean hit = known && shown >= m;
-            if (hit && !reached[i]) popAt[i] = now;
-            reached[i] = hit;
             double a = Math.toRadians(angle(m));
             float cos = (float) Math.cos(a), sin = (float) Math.sin(a);
-            tick.setColor(hit ? 0xFFFFFFFF : OFF);
+            tick.setColor(i == lit ? 0xFFFFFFFF : i < lit ? DIM : OFF);
             c.drawLine(CX + cos * (RADIUS - STROKE), CY + sin * (RADIUS - STROKE),
                     CX + cos * (RADIUS + STROKE * 0.75f), CY + sin * (RADIUS + STROKE * 0.75f), tick);
-            if (!hit) continue;
-            float t = Math.min(1f, (now - popAt[i]) / 500f);
-            popping |= t < 1f;
+            if (i != lit) continue;
+            float t = Math.min(1f, (now - popAt) / 500f);
+            if (t < 1f) postInvalidateOnAnimation();
             float scale = 1f + 0.6f * (1f - t) * (1f - t);
             // The 50 sits outside the ring: inside it would collide with a three-digit speed.
             float r = m == 50 ? RADIUS + STROKE + 26f : RADIUS - STROKE - 28f, x = CX + cos * r, y = CY + sin * r;
@@ -121,7 +131,14 @@ final class SpeedView extends View {
             c.drawText(Integer.toString(m), x, y + 12f, mark);
             c.restore();
         }
-        if (popping) postInvalidateOnAnimation();
+
+        // Where we are and which way we head, under the speed.
+        if (placeName != null) {
+            place.setTextSize(44f);
+            place.setTextSize(44f * Math.min(1f, 440f / Math.max(1f, place.measureText(placeName))));
+            c.drawText(placeName, CX, 428f, place);
+        }
+        if (headingText != null) c.drawText("Směr " + headingText, CX, 468f, heading);
 
         StringBuilder line = new StringBuilder();
         synchronized (CarData.extras) {
@@ -130,7 +147,7 @@ final class SpeedView extends View {
                 line.append(e.getKey()).append(' ').append(e.getValue());
             }
         }
-        if (line.length() > 0) c.drawText(line.toString(), CX, 484f, extra);
+        if (line.length() > 0) c.drawText(line.toString(), CX, 500f, extra);
     }
 
     /** Canvas angle in degrees (0 = 3 o'clock, clockwise): 100 km/h at the top, 1.2 degrees per km/h. */
