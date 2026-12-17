@@ -37,7 +37,7 @@ public final class MainActivity extends Activity {
         @Override public void run() {
             speed.setSpeed(CarData.speed());
             updateDriving();
-            status.invalidate();
+            status.refresh();
             updateProgress();
             handler.postDelayed(this, 1000);
         }
@@ -391,9 +391,9 @@ public final class MainActivity extends Activity {
         playButton.setProgress(MediaWatcher.info().progress());
     }
 
-    /** Nearest town and direction of travel, shown under the speed once the GPS knows them. */
+    /** Nearest town and road, shown under the speed once the GPS knows them. */
     private void updateTrip() {
-        speed.setTrip(Place.name(), Gps.heading(), Place.road());
+        speed.setTrip(Place.name(), Place.road());
     }
 
     private void updateWeather() {

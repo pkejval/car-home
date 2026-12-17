@@ -1,6 +1,9 @@
 package cz.carhome;
 
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.BatteryManager;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
@@ -23,6 +26,8 @@ final class StatusView extends View {
     private static final float H = 40f;
 
     private final float u;
+    private final Context context;
+    private volatile float batteryVolts = Float.NaN;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF arc = new RectF();
@@ -53,6 +58,7 @@ final class StatusView extends View {
     StatusView(Context context, float u) {
         super(context);
         this.u = u;
+        this.context = context;
         manager = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
         text.setTextSize(28f);
         text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -74,12 +80,24 @@ final class StatusView extends View {
         registered = false;
     }
 
+    /**
+     * Once a second: some units report the supply voltage as a "battery". Only a plausible 12 V
+     * system value counts; a CAN reader, once there is one, overrides it through CarData.voltage.
+     */
+    void refresh() {
+        Intent battery = context.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        int mv = battery == null ? 0 : battery.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0);
+        batteryVolts = mv >= 8000 && mv <= 17000 ? mv / 1000f : Float.NaN;
+        invalidate();
+    }
+
     private static float clamp(float v) { return Math.max(0f, Math.min(1f, v)); }
 
     @Override protected void onDraw(Canvas c) {
         c.scale(u, u);
         float width = getWidth() / u;
-        String volts = Float.isNaN(CarData.voltage) ? null : String.format(java.util.Locale.ROOT, "%.1f V", CarData.voltage);
+        float v = Float.isNaN(CarData.voltage) ? batteryVolts : CarData.voltage;
+        String volts = Float.isNaN(v) ? null : String.format(java.util.Locale.ROOT, "%.1f V", v);
         float total = 46f + (volts == null ? 0f : 24f + text.measureText(volts));
         float x = width - total;                       // right-aligned in the clock column
 
@@ -110,7 +128,7 @@ final class StatusView extends View {
         paint.setStrokeWidth(4.5f);
         for (int i = 1; i <= 3; i++) {
             paint.setColor(i <= lit ? ON : OFF);
-            float r = i * 11f;
+            float r = i * 9f;
             arc.set(cx - r, cy - r, cx + r, cy + r);
             c.drawArc(arc, -135f, 90f, false, paint);
         }
