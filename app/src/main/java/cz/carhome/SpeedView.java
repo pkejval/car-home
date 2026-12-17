@@ -23,7 +23,7 @@ final class SpeedView extends View {
     private static final int YELLOW = StageView.YELLOW, ORANGE = 0xFFFF7A00, RED = 0xFFFF3B2F, OFF = 0xFF212228;
     private static final int DIM = 0xFF6E7480;
 
-    private final Paint number = text(0xFFFFFFFF, 172f, Typeface.create("sans-serif-black", Typeface.NORMAL));
+    private final Paint number = text(0xFFFFFFFF, 206f, Typeface.create("sans-serif-black", Typeface.ITALIC));
     private final Paint unit = text(YELLOW, 34f, Typeface.create("sans-serif-medium", Typeface.NORMAL));
     private final Paint extra = text(0xFFB8BCC4, 26f, Typeface.create("sans-serif", Typeface.NORMAL));
     private final Paint arc = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -35,7 +35,8 @@ final class SpeedView extends View {
 
     SpeedView(Context context) {
         super(context);
-        number.setLetterSpacing(-0.04f);
+        number.setLetterSpacing(-0.05f);
+        number.setTextSkewX(-0.2f);          // sporty slant, like the car
         unit.setLetterSpacing(0.3f);
         arc.setStyle(Paint.Style.STROKE);
         arc.setStrokeWidth(STROKE);
@@ -74,9 +75,9 @@ final class SpeedView extends View {
         }
 
         number.setColor(known ? 0xFFFFFFFF : 0xFF34353B);
-        c.drawText(known ? Integer.toString(Math.round(shown)) : "--", CX, 280f, number);
+        c.drawText(known ? Integer.toString(Math.round(shown)) : "--", CX - 6f, 304f, number);
         unit.setColor(known ? YELLOW : DIM);
-        c.drawText(known ? "KM/H" : "BEZ GPS", CX, 352f, unit);
+        c.drawText(known ? "KM/H" : "BEZ GPS", CX, 372f, unit);
 
         // Arc: only what has been reached is drawn, fading in at the tip; colour follows the speed.
         float sweep = SEGMENT_KMH * DEG_PER_KMH + 0.4f;        // slight overlap hides seams
