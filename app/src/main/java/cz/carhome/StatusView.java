@@ -101,11 +101,12 @@ final class StatusView extends View {
         float total = 46f + (volts == null ? 0f : 24f + text.measureText(volts));
         float x = width - total;                       // right-aligned in the clock column
 
-        icon(c, x);
-        if (volts != null) {
+        if (volts != null) {                           // the voltage is always the leftmost item
             text.setColor(ON);
-            c.drawText(volts, x + 46f + 24f, H / 2f + 10f, text);
+            c.drawText(volts, x, H / 2f + 10f, text);
+            x += text.measureText(volts) + 24f;
         }
+        icon(c, x);
     }
 
     /** Wi-Fi fan or mobile-signal bars, lit by strength; all dark while offline. */
