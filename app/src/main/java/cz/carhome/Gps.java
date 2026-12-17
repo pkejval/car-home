@@ -19,8 +19,7 @@ final class Gps implements LocationListener {
     private static volatile Runnable onFix;
     private static volatile float bearing = Float.NaN;
     private static float smooth = Float.NaN;
-    private static final String[] COMPASS = {"sever", "severovýchod", "východ", "jihovýchod",
-            "jih", "jihozápad", "západ", "severozápad"};
+    private static final String[] COMPASS = {"S", "SV", "V", "JV", "J", "JZ", "Z", "SZ"};
 
     private Gps() { }
 
@@ -36,7 +35,7 @@ final class Gps implements LocationListener {
     /** Called on the main thread after every fix; null detaches the dashboard. */
     static void setOnFix(Runnable change) { onFix = change; }
 
-    /** Direction of travel as a word, or null while standing or without a fix. */
+    /** Direction of travel as a compass code (S, SV, V, ...), or null while standing or without a fix. */
     static String heading() {
         float b = bearing;
         return Float.isNaN(b) ? null : COMPASS[Math.round(b / 45f) % 8];

@@ -18,6 +18,7 @@ import android.widget.FrameLayout;
  */
 final class StageView extends FrameLayout {
     static final int YELLOW = 0xFFFFD60A;
+    private static final float BIG = 0.72f;
     private Bitmap background;
     private Path bands;
     private boolean driving;
@@ -56,6 +57,8 @@ final class StageView extends FrameLayout {
                 m.setScale(0.5f, 0.5f, w, h);
                 m.preRotate(180f, w / 2f, h / 2f);
                 small.transform(m);
+                m.setScale(BIG, BIG, 0, 0);
+                bands.transform(m);
                 bands.addPath(small);
             }
             canvas.drawPath(bands, veil);
@@ -80,7 +83,10 @@ final class StageView extends FrameLayout {
         c.drawRect(0, 0, w, h, p);
         p.setShader(null);
 
-        boomerang(c, p, w, h);                                   // top left, big
+        c.save();                                                // top left, big but kept clear of the dock
+        c.scale(BIG, BIG, 0, 0);
+        boomerang(c, p, w, h);
+        c.restore();
         c.save();                                                // bottom right, small
         c.scale(0.5f, 0.5f, w, h);
         c.rotate(180f, w / 2f, h / 2f);

@@ -177,14 +177,15 @@ public final class MainActivity extends Activity {
         centre.addView(speed, new LinearLayout.LayoutParams(MATCH, 0, 1f));
         // The centre column sits between the dock and the clock column; shift the gauge to the middle of the screen.
         speed.setTranslationX(px(104));
-        View media = buildMedia();
-        LinearLayout.LayoutParams mediaLp = new LinearLayout.LayoutParams(WRAP, px(88));
-        mediaLp.gravity = Gravity.CENTER_HORIZONTAL;
-        centre.addView(media, mediaLp);
-        media.setTranslationX(px(104));
-        mediaStrip = media;
+        mediaStrip = buildMedia();
 
         row.addView(buildRight(), new LinearLayout.LayoutParams(px(300), MATCH));
+
+        // The player floats over the bottom of the screen, so the gauge keeps its size when music starts.
+        android.widget.FrameLayout.LayoutParams mediaLp = new android.widget.FrameLayout.LayoutParams(WRAP, px(88),
+                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        mediaLp.bottomMargin = px(32);
+        stage.addView(mediaStrip, mediaLp);
 
         // Warm veil over everything; its alpha follows the time of day.
         dimmer = new View(this);
@@ -242,7 +243,7 @@ public final class MainActivity extends Activity {
         status = new StatusView(this, u);
         column.addView(status, new LinearLayout.LayoutParams(MATCH, px(40)));
         column.addView(clock("HH:mm", 120, Color.WHITE, Typeface.BOLD));
-        column.addView(clock("EEEE d. MMMM", 27, YELLOW, Typeface.NORMAL));
+        column.addView(clock("EEEE d. MMMM", 27, MUTED, Typeface.NORMAL));
 
         LinearLayout weather = new LinearLayout(this);
         weather.setGravity(Gravity.CENTER_VERTICAL);

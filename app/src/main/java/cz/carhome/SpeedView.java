@@ -33,7 +33,7 @@ final class SpeedView extends View {
 
     private final Paint mark = text(0xFFFFFFFF, 34f, Typeface.create("sans-serif-black", Typeface.ITALIC));
     private final Paint place = text(0xFFFFFFFF, 44f, Typeface.create("sans-serif", Typeface.BOLD));
-    private final Paint heading = text(YELLOW, 30f, Typeface.create("sans-serif", Typeface.NORMAL));
+    private final Paint heading = text(0xFFB8BCC4, 36f, Typeface.create("sans-serif", Typeface.BOLD));
     private String placeName, headingText;
     private long popAt;
     private int lit = -1;
@@ -43,6 +43,8 @@ final class SpeedView extends View {
     SpeedView(Context context) {
         super(context);
         mark.setTextSkewX(-0.2f);
+        place.setTextAlign(Paint.Align.LEFT);
+        heading.setTextAlign(Paint.Align.LEFT);
         number.setLetterSpacing(-0.05f);
         number.setTextSkewX(-0.2f);          // sporty slant, like the car
         unit.setLetterSpacing(0.3f);
@@ -132,13 +134,19 @@ final class SpeedView extends View {
             c.restore();
         }
 
-        // Where we are and which way we head, under the speed.
-        if (placeName != null) {
+        // Where we are and which way we head (compass code), on one line under the speed.
+        if (placeName != null || headingText != null) {
+            String p = placeName == null ? "" : placeName, h = headingText == null ? "" : headingText;
             place.setTextSize(44f);
-            place.setTextSize(44f * Math.min(1f, 440f / Math.max(1f, place.measureText(placeName))));
-            c.drawText(placeName, CX, 428f, place);
+            heading.setTextSize(36f);
+            float gap = p.isEmpty() || h.isEmpty() ? 0f : 22f;
+            float k = Math.min(1f, 440f / Math.max(1f, place.measureText(p) + gap + heading.measureText(h)));
+            place.setTextSize(44f * k);
+            heading.setTextSize(36f * k);
+            float left = CX - (place.measureText(p) + gap * k + heading.measureText(h)) / 2f;
+            c.drawText(p, left, 428f, place);
+            c.drawText(h, left + place.measureText(p) + gap * k, 428f, heading);
         }
-        if (headingText != null) c.drawText("Směr " + headingText, CX, 468f, heading);
 
         StringBuilder line = new StringBuilder();
         synchronized (CarData.extras) {
