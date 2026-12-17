@@ -92,9 +92,9 @@ final class SpeedView extends View {
         }
 
         number.setColor(known ? 0xFFFFFFFF : 0xFF34353B);
-        c.drawText(known ? Integer.toString(Math.round(shown)) : "--", CX - 30f, 318f, number);   // the slant pushes the digits right; pull them back to the ring's centre
+        c.drawText(known ? Integer.toString(Math.round(shown)) : "--", CX - 30f, 306f, number);   // the slant pushes the digits right; pull them back to the ring's centre
         unit.setColor(known ? YELLOW : DIM);
-        c.drawText(known ? "KM/H" : "BEZ GPS", CX, 374f, unit);
+        c.drawText(known ? "KM/H" : "BEZ GPS", CX, 354f, unit);
 
         // Fixed empty ring, filled by the speed: the part reached fades in at the tip and follows the heat colour.
         arc.setColor(OFF);
@@ -144,8 +144,8 @@ final class SpeedView extends View {
             place.setTextSize(44f * k);
             heading.setTextSize(36f * k);
             float left = CX - (place.measureText(p) + gap * k + heading.measureText(h)) / 2f;
-            c.drawText(p, left, 428f, place);
-            c.drawText(h, left + place.measureText(p) + gap * k, 428f, heading);
+            c.drawText(p, left, 416f, place);
+            c.drawText(h, left + place.measureText(p) + gap * k, 416f, heading);
         }
 
         StringBuilder line = new StringBuilder();

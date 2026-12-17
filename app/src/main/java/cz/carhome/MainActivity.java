@@ -184,7 +184,7 @@ public final class MainActivity extends Activity {
         // The player floats over the bottom of the screen, so the gauge keeps its size when music starts.
         android.widget.FrameLayout.LayoutParams mediaLp = new android.widget.FrameLayout.LayoutParams(WRAP, px(88),
                 Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        mediaLp.bottomMargin = px(32);
+        mediaLp.bottomMargin = px(20);
         stage.addView(mediaStrip, mediaLp);
 
         // Warm veil over everything; its alpha follows the time of day.
