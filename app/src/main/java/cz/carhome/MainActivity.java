@@ -393,7 +393,7 @@ public final class MainActivity extends Activity {
 
     /** Nearest town and direction of travel, shown under the speed once the GPS knows them. */
     private void updateTrip() {
-        speed.setTrip(Place.name(), Gps.heading());
+        speed.setTrip(Place.name(), Gps.heading(), Place.road());
     }
 
     private void updateWeather() {

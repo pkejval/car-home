@@ -34,7 +34,8 @@ final class SpeedView extends View {
     private final Paint mark = text(0xFFFFFFFF, 34f, Typeface.create("sans-serif-black", Typeface.ITALIC));
     private final Paint place = text(0xFFFFFFFF, 44f, Typeface.create("sans-serif", Typeface.BOLD));
     private final Paint heading = text(0xFFB8BCC4, 36f, Typeface.create("sans-serif", Typeface.BOLD));
-    private String placeName, headingText;
+    private final Paint roadPaint = text(0xFFB8BCC4, 30f, Typeface.create("sans-serif", Typeface.NORMAL));
+    private String placeName, headingText, roadName;
     private long popAt;
     private int lit = -1;
     private float target, shown;
@@ -64,10 +65,11 @@ final class SpeedView extends View {
         return p;
     }
 
-    /** Nearest town and direction of travel under the speed; either may be null. */
-    void setTrip(String placeName, String headingText) {
+    /** Nearest town, direction of travel and road under the speed; any may be null. */
+    void setTrip(String placeName, String headingText, String roadName) {
         this.placeName = placeName;
         this.headingText = headingText;
+        this.roadName = roadName;
         invalidate();
     }
 
@@ -135,18 +137,25 @@ final class SpeedView extends View {
             c.restore();
         }
 
-        // Where we are and which way we head (compass code), on one line under the speed.
+        // Where we are (town, then the road) and which way we head (compass code) under the speed.
+        float base = known ? 384f : 416f;
         if (placeName != null || headingText != null) {
-            String p = placeName == null ? "" : placeName, h = headingText == null ? "" : headingText;
-            place.setTextSize(44f);
+            String h = headingText == null ? "" : headingText;
             heading.setTextSize(36f);
-            float gap = p.isEmpty() || h.isEmpty() ? 0f : 22f;
-            float k = Math.min(1f, 440f / Math.max(1f, place.measureText(p) + gap + heading.measureText(h)));
+            float gap = placeName == null || h.isEmpty() ? 0f : 22f;
+            // Long names shrink to 70 %, then are cut with an ellipsis.
+            float k = placeName == null ? 1f : Math.max(0.7f, Math.min(1f,
+                    500f / Math.max(1f, place.measureText(placeName) + gap + heading.measureText(h))));
             place.setTextSize(44f * k);
             heading.setTextSize(36f * k);
+            String p = placeName == null ? "" : fit(placeName, place, 500f - gap * k - heading.measureText(h));
             float left = CX - (place.measureText(p) + gap * k + heading.measureText(h)) / 2f;
-            c.drawText(p, left, known ? 384f : 416f, place);
-            c.drawText(h, left + place.measureText(p) + gap * k, known ? 384f : 416f, heading);
+            c.drawText(p, left, base, place);
+            c.drawText(h, left + place.measureText(p) + gap * k, base, heading);
+        }
+        if (roadName != null) {
+            roadPaint.setTextSize(30f);
+            c.drawText(fit(roadName, roadPaint, 500f), CX, base + 38f, roadPaint);
         }
 
         StringBuilder line = new StringBuilder();
@@ -157,6 +166,14 @@ final class SpeedView extends View {
             }
         }
         if (line.length() > 0) c.drawText(line.toString(), CX, 500f, extra);
+    }
+
+    /** The text cut with an ellipsis until it fits the width. */
+    private static String fit(String s, Paint paint, float width) {
+        if (paint.measureText(s) <= width) return s;
+        int n = s.length();
+        while (n > 1 && paint.measureText(s, 0, n) + paint.measureText("…") > width) n--;
+        return s.substring(0, n) + "…";
     }
 
     /** Canvas angle in degrees (0 = 3 o'clock, clockwise): 100 km/h at the top, 1.2 degrees per km/h. */

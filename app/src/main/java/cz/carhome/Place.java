@@ -11,16 +11,16 @@ import org.json.JSONObject;
 import java.util.Locale;
 
 /**
- * Name of the nearest town or village (OpenStreetMap Nominatim, no key). Looked up from the GPS
- * fix only after moving a kilometre and a half, at most once a minute, so it costs next to nothing.
+ * Nearest town or village and the road underneath (OpenStreetMap Nominatim, no key). Looked up from
+ * the GPS fix only after moving 300 m, at most every 20 seconds, so a parked car costs nothing.
  */
 final class Place {
-    private static final long MIN_GAP_MS = 60_000;
-    private static final float MIN_MOVE_M = 1500f;
+    private static final long MIN_GAP_MS = 20_000;
+    private static final float MIN_MOVE_M = 300f;
     private static final String[] KEYS = {"village", "town", "city", "municipality", "hamlet", "suburb", "county"};
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
-    private static volatile String name;
+    private static volatile String name, road;
     private static volatile Location from;
     private static volatile boolean busy;
     private static volatile Runnable onChange;
@@ -29,6 +29,9 @@ final class Place {
     private Place() { }
 
     static String name() { return name; }
+
+    /** Road number (I/34, D1) or street name under the car, or null. */
+    static String road() { return road; }
 
     /** Called on the main thread; null detaches the dashboard. */
     static void setOnChange(Runnable change) { onChange = change; }
@@ -44,18 +47,39 @@ final class Place {
         new Thread(() -> lookup(fix), "place").start();
     }
 
+    /**
+     * Czech numbered roads come back as a bare number ("34"); the road class tells which kind it is.
+     * A ref that the name does not already carry (D1) goes in front of a real street name.
+     */
+    private static String road(JSONObject result, JSONObject address) {
+        String street = address.optString("road", "");
+        if (street.isEmpty()) return null;
+        if (street.matches("\\d+")) {
+            switch (result.optString("type")) {
+                case "primary": case "trunk": return "I/" + street;
+                case "secondary": return "II/" + street;
+                case "tertiary": return "III/" + street;
+                default: return street;
+            }
+        }
+        JSONObject extra = result.optJSONObject("extratags");
+        String ref = extra == null ? "" : extra.optString("ref", "");
+        return !ref.isEmpty() && !street.contains(ref) ? ref + " · " + street : street;
+    }
+
     private static void lookup(Location fix) {
         try {
-            JSONObject address = new JSONObject(Weather.read(String.format(Locale.ROOT,
-                    "https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=12&addressdetails=1"
-                            + "&accept-language=cs&lat=%.5f&lon=%.5f", fix.getLatitude(), fix.getLongitude())))
-                    .getJSONObject("address");
+            JSONObject result = new JSONObject(Weather.read(String.format(Locale.ROOT,
+                    "https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&addressdetails=1&extratags=1"
+                            + "&accept-language=cs&lat=%.5f&lon=%.5f", fix.getLatitude(), fix.getLongitude())));
+            JSONObject address = result.getJSONObject("address");
             for (String key : KEYS) {
                 if (address.has(key)) {
                     name = address.getString(key);
                     break;
                 }
             }
+            road = road(result, address);
             MAIN.post(() -> { Runnable change = onChange; if (change != null) change.run(); });
         } catch (Exception e) {
             // Offline or rate limited: forget the position so the next fix retries after the pause.
