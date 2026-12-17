@@ -97,7 +97,13 @@ public final class AppDrawerActivity extends Activity {
                     Uri.parse("package:" + getPackageName()))));
         }
         // Units often hide the way to USB/Wi-Fi debugging; this opens it directly.
-        content.addView(action("Vývojářské možnosti (ADB)", new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)));
+        // The system refuses the developer screen until it is unlocked (7 taps on the build number in About).
+        if (Settings.Global.getInt(getContentResolver(), Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1) {
+            content.addView(action("Vývojářské možnosti (ADB)", new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)));
+        } else {
+            content.addView(action("Odemknout vývojářské možnosti: 7× klepnout na číslo sestavení",
+                    new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)));
+        }
         setContentView(root);
     }
 
