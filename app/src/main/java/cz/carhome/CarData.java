@@ -19,6 +19,9 @@ final class CarData {
     /** Headlights on; set by a CAN reader, which dims the screen. Until one exists it stays false. */
     static volatile boolean headlights;
 
+    /** Battery voltage in volts, NaN until a CAN reader supplies it; the status line shows it then. */
+    static volatile float voltage = Float.NaN;
+
     /** Additional readings in display order, e.g. "Chladivo" to "88 °C". */
     static final Map<String, String> extras = Collections.synchronizedMap(new LinkedHashMap<>());
 

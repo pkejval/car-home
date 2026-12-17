@@ -27,6 +27,12 @@ final class Gps implements LocationListener {
     /** Last fix since the process started, or null. */
     static Location last() { return last; }
 
+    /** True while the last fix is a few seconds old at most. */
+    static boolean fresh() {
+        Location fix = last;
+        return fix != null && android.os.SystemClock.elapsedRealtimeNanos() - fix.getElapsedRealtimeNanos() < 5_000_000_000L;
+    }
+
     /** Called on the main thread after every fix; null detaches the dashboard. */
     static void setOnFix(Runnable change) { onFix = change; }
 

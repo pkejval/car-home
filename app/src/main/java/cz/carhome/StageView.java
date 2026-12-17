@@ -3,6 +3,7 @@ package cz.carhome;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RadialGradient;
@@ -18,17 +19,47 @@ import android.widget.FrameLayout;
 final class StageView extends FrameLayout {
     static final int YELLOW = 0xFFFFD60A;
     private Bitmap background;
+    private Path bands;
+    private boolean driving;
+    private final Paint veil = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     StageView(Context context) {
         super(context);
         setWillNotDraw(false);
+        veil.setColor(0xB808080A);
+        veil.setStyle(Paint.Style.FILL_AND_STROKE);
+        veil.setStrokeWidth(3f);
     }
 
-    @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) { release(); }
+    @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+        bands = null;
+        release();
+    }
+
+    /** While driving the bright yellow bands are veiled, so only the speed pulls the eye. */
+    void setDriving(boolean on) {
+        if (driving != on) {
+            driving = on;
+            invalidate();
+        }
+    }
 
     @Override protected void onDraw(Canvas canvas) {
         if (background == null) background = render(getWidth(), getHeight());
         canvas.drawBitmap(background, 0, 0, null);
+        if (driving) {
+            if (bands == null) {
+                int w = getWidth(), h = getHeight();
+                bands = band(w, h);
+                Path small = new Path(bands);
+                Matrix m = new Matrix();
+                m.setScale(0.5f, 0.5f, w, h);
+                m.preRotate(180f, w / 2f, h / 2f);
+                small.transform(m);
+                bands.addPath(small);
+            }
+            canvas.drawPath(bands, veil);
+        }
     }
 
     void release() {
@@ -59,12 +90,17 @@ final class StageView extends FrameLayout {
     }
 
     /** A tapering crescent from the left edge sweeping up to the top edge, with a black pinstripe. */
-    private static void boomerang(Canvas c, Paint p, int w, int h) {
+    private static Path band(int w, int h) {
         Path band = new Path();
         band.moveTo(0, 0.78f * h);
         band.cubicTo(0, 0.30f * h, 0.20f * w, 0, 0.46f * w, 0);
         band.cubicTo(0.27f * w, 0.16f * h, 0.15f * w, 0.36f * h, 0, 0.78f * h);
         band.close();
+        return band;
+    }
+
+    private static void boomerang(Canvas c, Paint p, int w, int h) {
+        Path band = band(w, h);
         p.setStyle(Paint.Style.FILL);
         p.setColor(YELLOW);
         c.drawPath(band, p);

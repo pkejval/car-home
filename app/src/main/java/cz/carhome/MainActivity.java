@@ -36,6 +36,8 @@ public final class MainActivity extends Activity {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             speed.setSpeed(CarData.speed());
+            updateDriving();
+            status.invalidate();
             updateProgress();
             handler.postDelayed(this, 1000);
         }
@@ -48,6 +50,8 @@ public final class MainActivity extends Activity {
     private View mediaStrip;
     private TextView mediaTitle, weatherTemp, weatherText, placeText, headingText;
     private WeatherIcon weatherIcon;
+    private StatusView status;
+    private boolean driving;
     private IconButton playButton;
     private View dimmer;
     private float appliedBrightness = -1f;
@@ -75,7 +79,8 @@ public final class MainActivity extends Activity {
         Brightness.setOnChange(this::applyBrightness);
         applyBrightness();
         Gps.start(this);
-        Gps.setOnFix(() -> { speed.setSpeed(CarData.speed()); updateTrip(); });
+        status.start();
+        Gps.setOnFix(() -> { speed.setSpeed(CarData.speed()); updateDriving(); updateTrip(); });
         Place.setOnChange(this::updateTrip);
         Weather.start(this, this::updateWeather);
         buildDock();
@@ -89,6 +94,7 @@ public final class MainActivity extends Activity {
     @Override protected void onStop() {
         handler.removeCallbacks(tick);
         Weather.stop();
+        status.stop();
         Gps.setOnFix(null);
         Place.setOnChange(null);
         Gps.stop();
@@ -113,7 +119,7 @@ public final class MainActivity extends Activity {
     private void applyBrightness() {
         float day = Brightness.day();
         float key = Brightness.percent() + (Brightness.canWriteSystem(this) ? 1000f : 0f);
-        dimmer.setAlpha((1f - day) * 0.3f);
+        dimmer.setAlpha((1f - day) * 0.4f);
         if (key == appliedBrightness) return;
         appliedBrightness = key;
         android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
@@ -143,6 +149,22 @@ public final class MainActivity extends Activity {
 
     private int px(float design) { return Math.round(design * u); }
 
+    private android.widget.FrameLayout.LayoutParams statusParams() {
+        android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(px(360), px(40),
+                Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        lp.topMargin = px(6);
+        return lp;
+    }
+
+    /** Moving (from 8 km/h) the stripes are veiled; they return when the car has stopped (under 3). */
+    private void updateDriving() {
+        float kmh = CarData.speed();
+        if (Float.isNaN(kmh)) return;
+        if (!driving && kmh >= 8f) driving = true;
+        else if (driving && kmh < 3f) driving = false;
+        stage.setDriving(driving);
+    }
+
     private void build() {
         stage = new StageView(this);
         LinearLayout row = new LinearLayout(this);
@@ -171,9 +193,12 @@ public final class MainActivity extends Activity {
 
         row.addView(buildRight(), new LinearLayout.LayoutParams(px(300), MATCH));
 
-        // Black veil over everything; its alpha follows the time of day.
+        status = new StatusView(this, u);
+        stage.addView(status, statusParams());
+
+        // Warm veil over everything; its alpha follows the time of day.
         dimmer = new View(this);
-        dimmer.setBackgroundColor(Color.BLACK);
+        dimmer.setBackgroundColor(0xFF3A2A18);        // a warm brown veil: night turns the whites amber, not blue-grey
         dimmer.setAlpha(0f);
         stage.addView(dimmer, new ViewGroup.LayoutParams(MATCH, MATCH));
     }

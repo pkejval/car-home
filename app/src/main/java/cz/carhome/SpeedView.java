@@ -5,6 +5,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.os.SystemClock;
 import android.view.View;
 
 import java.util.Map;
@@ -30,11 +31,15 @@ final class SpeedView extends View {
     private final Paint tick = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF oval = new RectF(CX - RADIUS, CY - RADIUS, CX + RADIUS, CY + RADIUS);
 
+    private final Paint mark = text(0xFFFFFFFF, 34f, Typeface.create("sans-serif-black", Typeface.ITALIC));
+    private final long[] popAt = new long[MARKS.length];
+    private final boolean[] reached = new boolean[MARKS.length];
     private float target, shown;
     private boolean known;
 
     SpeedView(Context context) {
         super(context);
+        mark.setTextSkewX(-0.2f);
         number.setLetterSpacing(-0.05f);
         number.setTextSkewX(-0.2f);          // sporty slant, like the car
         unit.setLetterSpacing(0.3f);
@@ -89,15 +94,34 @@ final class SpeedView extends View {
             c.drawArc(oval, angle(v), sweep, false, arc);
         }
 
-        // Notches at 50 / 90 / 130 appear only once the speed has passed them.
-        tick.setColor(0xFFFFFFFF);
-        for (int m : MARKS) {
-            if (!known || shown < m) continue;
+        // Notches at 50 / 90 / 130 sit in the colour of the empty ring; reaching one lights it up and
+        // pops its number inside the ring in the heat colour of that speed.
+        long now = SystemClock.uptimeMillis();
+        boolean popping = false;
+        for (int i = 0; i < MARKS.length; i++) {
+            int m = MARKS[i];
+            boolean hit = known && shown >= m;
+            if (hit && !reached[i]) popAt[i] = now;
+            reached[i] = hit;
             double a = Math.toRadians(angle(m));
             float cos = (float) Math.cos(a), sin = (float) Math.sin(a);
+            tick.setColor(hit ? 0xFFFFFFFF : OFF);
             c.drawLine(CX + cos * (RADIUS - STROKE), CY + sin * (RADIUS - STROKE),
                     CX + cos * (RADIUS + STROKE * 0.75f), CY + sin * (RADIUS + STROKE * 0.75f), tick);
+            if (!hit) continue;
+            float t = Math.min(1f, (now - popAt[i]) / 500f);
+            popping |= t < 1f;
+            float scale = 1f + 0.6f * (1f - t) * (1f - t);
+            // The 50 sits outside the ring: inside it would collide with a three-digit speed.
+            float r = m == 50 ? RADIUS + STROKE + 26f : RADIUS - STROKE - 28f, x = CX + cos * r, y = CY + sin * r;
+            mark.setColor(heat(m));
+            mark.setAlpha(Math.round(255 * Math.min(1f, t * 4f)));
+            c.save();
+            c.scale(scale, scale, x, y);
+            c.drawText(Integer.toString(m), x, y + 12f, mark);
+            c.restore();
         }
+        if (popping) postInvalidateOnAnimation();
 
         StringBuilder line = new StringBuilder();
         synchronized (CarData.extras) {
