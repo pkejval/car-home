@@ -91,7 +91,8 @@ public final class AppDrawerActivity extends Activity {
         ResolveInfo home = getPackageManager().resolveActivity(
                 new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY);
         if (home == null || !getPackageName().equals(home.activityInfo.packageName)) {
-            content.addView(action("Nastavit Car Home jako výchozí domovskou aplikaci", new Intent(Settings.ACTION_HOME_SETTINGS)));
+            content.addView(action("Nastavit Car Home jako výchozí domovskou aplikaci (nyní: "
+                    + (home == null ? "žádná" : home.activityInfo.packageName) + ")", new Intent(Settings.ACTION_HOME_SETTINGS)));
         }
         if (!Brightness.canWriteSystem(this)) {
             content.addView(action("Povolit řízení jasu celého systému", new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS,
