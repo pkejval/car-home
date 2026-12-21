@@ -59,6 +59,11 @@ final class Prefs {
         sp(c).edit().putString("brightnessMode", mode.name()).apply();
     }
 
+    /** After boot, take the screen back from the unit's own launcher (6 and 15 s); off so navigation is never pushed aside. */
+    static boolean bootRetry(Context c) { return sp(c).getBoolean("bootRetry", false); }
+
+    static void setBootRetry(Context c, boolean on) { sp(c).edit().putBoolean("bootRetry", on).apply(); }
+
     /** Backlight in percent at full night; 15 % by default. */
     static int minBrightness(Context c) { return sp(c).getInt("minBrightness", 15); }
 

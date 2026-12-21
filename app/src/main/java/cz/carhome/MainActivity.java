@@ -43,6 +43,9 @@ public final class MainActivity extends Activity {
         }
     };
 
+    /** True between onStart and onStop; lets the boot retries know whether the unit's own launcher took over. */
+    static volatile boolean visible;
+
     private float u;
     private StageView stage;
     private SpeedView speed;
@@ -70,6 +73,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStart() {
         super.onStart();
+        visible = true;
         hideSystemBars();
         WebAdmin.start(this);
         UpdateJob.schedule(this);
@@ -92,6 +96,7 @@ public final class MainActivity extends Activity {
 
     /** Another app took the screen: drop the background bitmap, icons, cover art and sensors. */
     @Override protected void onStop() {
+        visible = false;
         handler.removeCallbacks(tick);
         Weather.stop();
         status.stop();

@@ -8,7 +8,7 @@ import android.view.View;
 
 /** Vector-drawn glyph (media controls, apps grid); avoids emoji fonts and image assets. */
 final class IconButton extends View {
-    enum Kind { PREVIOUS, PLAY, PAUSE, NEXT, GRID, BACK, UP, DOWN, CHECK }
+    enum Kind { PREVIOUS, PLAY, PAUSE, NEXT, GRID, BACK, UP, DOWN, CHECK, MENU }
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
@@ -91,6 +91,9 @@ final class IconButton extends View {
                 paint.setStrokeJoin(Paint.Join.ROUND);
                 c.drawPath(path, paint);
                 paint.setStyle(Paint.Style.FILL);
+                break;
+            case MENU:
+                for (int bar = 0; bar < 3; bar++) c.drawRoundRect(22, 26 + bar * 20, 78, 36 + bar * 20, 5, 5, paint);
                 break;
             case GRID:
                 for (int row = 0; row < 3; row++) {

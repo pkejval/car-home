@@ -39,6 +39,7 @@ public final class AppDrawerActivity extends Activity {
     private List<String> pins;
     private BaseAdapter adapter;
     private GridView grid;
+    private LinearLayout settings;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -55,6 +56,7 @@ public final class AppDrawerActivity extends Activity {
         LinearLayout rail = new LinearLayout(this);
         rail.setOrientation(LinearLayout.VERTICAL);
         rail.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
+        rail.addView(railButton(IconButton.Kind.MENU, Ui.CARD, Ui.YELLOW, v -> toggleSettings()));
         rail.addView(railButton(IconButton.Kind.UP, Ui.CARD, Ui.YELLOW, v -> page(-1)));
         rail.addView(railButton(IconButton.Kind.DOWN, Ui.CARD, Ui.YELLOW, v -> page(1)));
         rail.addView(railButton(IconButton.Kind.BACK, Ui.YELLOW, Ui.BLACK, v -> goHome()));
@@ -79,42 +81,76 @@ public final class AppDrawerActivity extends Activity {
             finish();
         });
         grid.setOnItemLongClickListener((p, v, i, id) -> {
-            if (!Prefs.togglePin(this, apps.get(i).activityInfo.packageName)) {
-                Toast.makeText(this, "Nejvýše " + Prefs.MAX_PINS + " připnutých aplikací", Toast.LENGTH_SHORT).show();
-            }
-            pins = Prefs.pins(this);
-            adapter.notifyDataSetChanged();
+            choose(apps.get(i));
             return true;
         });
         content.addView(grid, new LinearLayout.LayoutParams(MATCH, 0, 1f));
 
+        settings = new LinearLayout(this);
+        settings.setOrientation(LinearLayout.VERTICAL);
+        settings.setVisibility(View.GONE);
+        content.addView(settings, new LinearLayout.LayoutParams(MATCH, 0, 1f));
         ResolveInfo home = getPackageManager().resolveActivity(
                 new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY);
         if (home == null || !getPackageName().equals(home.activityInfo.packageName)) {
-            content.addView(action("Nastavit Car Home jako výchozí domovskou aplikaci (nyní: "
+            settings.addView(action("Nastavit Car Home jako výchozí domovskou aplikaci (nyní: "
                     + (home == null ? "žádná" : home.activityInfo.packageName) + ")", new Intent(Settings.ACTION_HOME_SETTINGS)));
         }
+        TextView retry = text("", 24, Typeface.BOLD, Ui.YELLOW);
+        retry.setPadding(0, px(14), 0, px(14));
+        retry.setOnClickListener(v -> {
+            Prefs.setBootRetry(this, !Prefs.bootRetry(this));
+            retry.setText(retryLabel());
+        });
+        retry.setText(retryLabel());
+        settings.addView(retry);
         if (!Settings.canDrawOverlays(this)) {
-            content.addView(action("Povolit zobrazení přes jiné aplikace (start po zapnutí jednotky)",
+            settings.addView(action("Povolit zobrazení přes jiné aplikace (start po zapnutí jednotky)",
                     new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))));
         }
         if (!Brightness.canWriteSystem(this)) {
-            content.addView(action("Povolit řízení jasu celého systému", new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS,
+            settings.addView(action("Povolit řízení jasu celého systému", new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS,
                     Uri.parse("package:" + getPackageName()))));
         }
         if (!Updater.canInstall(this)) {
-            content.addView(action("Povolit aktualizace z webu", new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            settings.addView(action("Povolit aktualizace z webu", new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                     Uri.parse("package:" + getPackageName()))));
         }
         // Units often hide the way to USB/Wi-Fi debugging; this opens it directly.
         // The system refuses the developer screen until it is unlocked (7 taps on the build number in About).
         if (Settings.Global.getInt(getContentResolver(), Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1) {
-            content.addView(action("Vývojářské možnosti (ADB)", new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)));
+            settings.addView(action("Vývojářské možnosti (ADB)", new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)));
         } else {
-            content.addView(action("Odemknout vývojářské možnosti: 7× klepnout na číslo sestavení",
+            settings.addView(action("Odemknout vývojářské možnosti: 7× klepnout na číslo sestavení",
                     new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)));
         }
         setContentView(root);
+    }
+
+    /** Setup rows live behind the menu button so they do not clutter the app list. */
+    private void toggleSettings() {
+        boolean show = settings.getVisibility() != View.VISIBLE;
+        settings.setVisibility(show ? View.VISIBLE : View.GONE);
+        grid.setVisibility(show ? View.GONE : View.VISIBLE);
+    }
+
+    /** Long press: pin or unpin, and uninstall for apps the user installed. */
+    private void choose(ResolveInfo app) {
+        String pkg = app.activityInfo.packageName;
+        boolean user = (app.activityInfo.applicationInfo.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0
+                && !pkg.equals(getPackageName());
+        String[] items = user
+                ? new String[]{pins.contains(pkg) ? "Odepnout" : "Připnout", "Odinstalovat"}
+                : new String[]{pins.contains(pkg) ? "Odepnout" : "Připnout"};
+        new android.app.AlertDialog.Builder(this).setTitle(app.loadLabel(getPackageManager())).setItems(items, (dialog, which) -> {
+            if (which == 1) {
+                startActivity(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + pkg)));
+            } else if (!Prefs.togglePin(this, pkg)) {
+                Toast.makeText(this, "Nejvýše " + Prefs.MAX_PINS + " připnutých aplikací", Toast.LENGTH_SHORT).show();
+            }
+            pins = Prefs.pins(this);
+            adapter.notifyDataSetChanged();
+        }).show();
     }
 
     /** Home is destroyed while this screen is up (see MainActivity.onStop), so Back has to start it again. */
@@ -129,6 +165,9 @@ public final class AppDrawerActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         Ui.hideSystemBars(this);
+        // Back from an uninstall: drop apps that are gone.
+        apps = Apps.list(this);
+        if (adapter != null) adapter.notifyDataSetChanged();
     }
 
     @Override public void onWindowFocusChanged(boolean focus) {
@@ -167,6 +206,10 @@ public final class AppDrawerActivity extends Activity {
     }
 
     /** A large, tappable yellow text row that opens a system settings screen. */
+    private String retryLabel() {
+        return Prefs.bootRetry(this) ? "Po zapnutí vracet Car Home na obrazovku: ANO" : "Po zapnutí vracet Car Home na obrazovku: NE";
+    }
+
     private TextView action(String label, Intent intent) {
         TextView t = text(label, 24, Typeface.BOLD, Ui.YELLOW);
         t.setPadding(0, px(14), 0, px(14));
