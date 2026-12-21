@@ -94,6 +94,10 @@ public final class AppDrawerActivity extends Activity {
             content.addView(action("Nastavit Car Home jako výchozí domovskou aplikaci (nyní: "
                     + (home == null ? "žádná" : home.activityInfo.packageName) + ")", new Intent(Settings.ACTION_HOME_SETTINGS)));
         }
+        if (!Settings.canDrawOverlays(this)) {
+            content.addView(action("Povolit zobrazení přes jiné aplikace (start po zapnutí jednotky)",
+                    new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))));
+        }
         if (!Brightness.canWriteSystem(this)) {
             content.addView(action("Povolit řízení jasu celého systému", new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS,
                     Uri.parse("package:" + getPackageName()))));

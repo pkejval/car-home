@@ -13,8 +13,7 @@ public final class BootReceiver extends BroadcastReceiver {
         MediaWatcher.start(context);
         Brightness.start(context);
         UpdateJob.schedule(context);
-        if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) {
-            context.startActivity(new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        }
+        // After boot the unit shows its own launcher; Android 14 lets us in front only with the overlay right.
+        context.startActivity(new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 }
