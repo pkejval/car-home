@@ -1,5 +1,6 @@
 package cz.carhome;
 
+import android.content.Context;
 import android.location.Location;
 import android.os.Handler;
 import android.os.Looper;
@@ -12,11 +13,11 @@ import java.util.Locale;
 
 /**
  * Nearest town or village and the road underneath (OpenStreetMap Nominatim, no key). Looked up from
- * the GPS fix only after moving 300 m, at most every 20 seconds, so a parked car costs nothing.
+ * the GPS fix after moving 25 m, the network at most every 5 seconds, so a parked car costs nothing.
  */
 final class Place {
-    private static final long MIN_GAP_MS = 20_000;
-    private static final float MIN_MOVE_M = 300f;
+    private static final long MIN_GAP_MS = 5_000;
+    private static final float MIN_MOVE_M = 25f;
     private static final String[] KEYS = {"village", "town", "city", "municipality", "hamlet", "suburb", "county"};
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
@@ -24,7 +25,7 @@ final class Place {
     private static volatile Location from;
     private static volatile boolean busy;
     private static volatile Runnable onChange;
-    private static long at = -MIN_GAP_MS;
+    private static long netAt = -MIN_GAP_MS;
 
     private Place() { }
 
@@ -37,14 +38,17 @@ final class Place {
     static void setOnChange(Runnable change) { onChange = change; }
 
     /** Main thread only; called for every GPS fix. */
-    static void update(Location fix) {
-        long now = SystemClock.elapsedRealtime();
+    static void update(Context context, Location fix) {
         Location last = from;
-        if (busy || now - at < MIN_GAP_MS || (last != null && fix.distanceTo(last) < MIN_MOVE_M)) return;
+        if (busy || (fix.hasAccuracy() && fix.getAccuracy() > 50f) || (last != null && fix.distanceTo(last) < MIN_MOVE_M)) return;
         busy = true;
-        at = now;
         from = fix;
-        new Thread(() -> lookup(fix), "place").start();
+        PlaceCache cache = PlaceCache.get(context);
+        new Thread(() -> lookup(cache, fix), "place").start();
+    }
+
+    private static void notifyChange() {
+        MAIN.post(() -> { Runnable change = onChange; if (change != null) change.run(); });
     }
 
     /**
@@ -67,20 +71,37 @@ final class Place {
         return !ref.isEmpty() && !street.contains(ref) ? ref + " · " + street : street;
     }
 
-    private static void lookup(Location fix) {
+    private static void lookup(PlaceCache cache, Location fix) {
         try {
+            String[] hit = cache.find(fix);
+            if (hit != null) {
+                name = hit[0];
+                road = hit[1];
+                notifyChange();
+                return;
+            }
+            // Only the network is rationed; the cache answers at every step.
+            long now = SystemClock.elapsedRealtime();
+            if (now - netAt < MIN_GAP_MS) {
+                from = null;
+                return;
+            }
+            netAt = now;
             JSONObject result = new JSONObject(Weather.read(String.format(Locale.ROOT,
-                    "https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&addressdetails=1&extratags=1"
+                    "https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&extratags=1"
                             + "&accept-language=cs&lat=%.5f&lon=%.5f", fix.getLatitude(), fix.getLongitude())));
             JSONObject address = result.getJSONObject("address");
+            String found = null;
             for (String key : KEYS) {
                 if (address.has(key)) {
-                    name = address.getString(key);
+                    found = address.getString(key);
                     break;
                 }
             }
+            name = found;
             road = road(result, address);
-            MAIN.post(() -> { Runnable change = onChange; if (change != null) change.run(); });
+            if (name != null) cache.put(fix, name, road);
+            notifyChange();
         } catch (Exception e) {
             // Offline or rate limited: forget the position so the next fix retries after the pause.
             from = null;

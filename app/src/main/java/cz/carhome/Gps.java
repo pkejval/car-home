@@ -68,7 +68,7 @@ final class Gps implements LocationListener {
                     ? raw : smooth + (raw - smooth) * 0.5f;
             CarData.setSpeed(smooth);
         }
-        Place.update(location);
+        Place.update(app, location);
         Runnable change = onFix;
         if (change != null) change.run();
     }
