@@ -104,6 +104,8 @@ public final class AppDrawerActivity extends Activity {
                     new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                             Uri.parse("package:" + home.activityInfo.packageName))));
         }
+        settings.addView(action("Tlačítko Home otevírá Car Home (zapnout v Usnadnění)",
+                new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         TextView retry = text("", 24, Typeface.BOLD, Ui.YELLOW);
         retry.setPadding(0, px(14), 0, px(14));
         retry.setOnClickListener(v -> {
