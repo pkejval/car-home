@@ -96,6 +96,14 @@ public final class AppDrawerActivity extends Activity {
             settings.addView(action("Nastavit Car Home jako výchozí domovskou aplikaci (nyní: "
                     + (home == null ? "žádná" : home.activityInfo.packageName) + ")", new Intent(Settings.ACTION_HOME_SETTINGS)));
         }
+        // A system app with a raised HOME priority (e.g. com.android.provision) beats the user's choice;
+        // its system page is the only place an app can send them to switch it off.
+        if (home != null && !"android".equals(home.activityInfo.packageName)
+                && !getPackageName().equals(home.activityInfo.packageName)) {
+            settings.addView(action("Zakázat aplikaci, která drží Home (" + home.activityInfo.packageName + ")",
+                    new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + home.activityInfo.packageName))));
+        }
         TextView retry = text("", 24, Typeface.BOLD, Ui.YELLOW);
         retry.setPadding(0, px(14), 0, px(14));
         retry.setOnClickListener(v -> {
