@@ -1,15 +1,36 @@
 package cz.carhome;
 
 import android.accessibilityservice.AccessibilityService;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
 
 /**
- * Sends the Home key to Car Home on units where a system app outranks the chosen launcher.
+ * Sends the Home key to Car Home on units where a system app outranks the chosen launcher, and
+ * brings it back after sleep.
  * It subscribes to no events and reads no window content; off until the user enables it.
  */
 public final class HomeKeyService extends AccessibilityService {
+    /** Waking from sleep is no boot, and only a live process hears the screen come on. */
+    private final BroadcastReceiver wake = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (Prefs.bootRetry(context)) BootReceiver.bringHome(context);
+        }
+    };
+
+    @Override public void onCreate() {
+        super.onCreate();
+        registerReceiver(wake, new IntentFilter(Intent.ACTION_SCREEN_ON));
+    }
+
+    @Override public void onDestroy() {
+        unregisterReceiver(wake);
+        super.onDestroy();
+    }
+
     @Override protected boolean onKeyEvent(KeyEvent event) {
         if (event.getKeyCode() != KeyEvent.KEYCODE_HOME) return false;
         if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {

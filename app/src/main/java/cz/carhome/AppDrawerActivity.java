@@ -104,7 +104,7 @@ public final class AppDrawerActivity extends Activity {
                     new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                             Uri.parse("package:" + home.activityInfo.packageName))));
         }
-        settings.addView(action("Tlačítko Home otevírá Car Home (zapnout v Usnadnění)",
+        settings.addView(action("Tlačítko Home a probuzení (zapnout v Usnadnění)",
                 new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         TextView retry = text("", 24, Typeface.BOLD, Ui.YELLOW);
         retry.setPadding(0, px(14), 0, px(14));
@@ -217,7 +217,7 @@ public final class AppDrawerActivity extends Activity {
 
     /** A large, tappable yellow text row that opens a system settings screen. */
     private String retryLabel() {
-        return Prefs.bootRetry(this) ? "Po zapnutí vracet Car Home na obrazovku: ANO" : "Po zapnutí vracet Car Home na obrazovku: NE";
+        return Prefs.bootRetry(this) ? "Po zapnutí a probuzení skočit na Car Home: ANO" : "Po zapnutí a probuzení skočit na Car Home: NE";
     }
 
     private TextView action(String label, Intent intent) {

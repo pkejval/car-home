@@ -10,6 +10,25 @@ import android.os.Looper;
 public final class BootReceiver extends BroadcastReceiver {
     static final String TAG = "CarHome";
 
+    private static final Handler HANDLER = new Handler(Looper.getMainLooper());
+    private static Runnable pending;
+
+    /** Puts the dashboard in front, and again later: the unit's radio or launcher starts after us and covers it. */
+    static void bringHome(Context context) {
+        Context app = context.getApplicationContext();
+        cancelBringHome();
+        startHome(app);
+        if (!Prefs.bootRetry(app)) return;
+        pending = () -> startHome(app);
+        for (long delay : new long[]{3_000, 8_000, 15_000}) HANDLER.postDelayed(pending, delay);
+    }
+
+    /** The driver touched the dashboard, so whatever they open next must stay in front. */
+    static void cancelBringHome() {
+        if (pending != null) HANDLER.removeCallbacks(pending);
+        pending = null;
+    }
+
     private static void startHome(Context context) {
         if (!MainActivity.visible) context.startActivity(new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
@@ -19,14 +38,9 @@ public final class BootReceiver extends BroadcastReceiver {
         MediaWatcher.start(context);
         Brightness.start(context);
         UpdateJob.schedule(context);
-        // After boot the unit shows its own launcher; Android 14 lets us in front only with the overlay right.
-        Context app = context.getApplicationContext();
-        startHome(app);
-        // The unit's own launcher often starts a few seconds later and covers us; take the screen back.
-        if (!Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction()) && Prefs.bootRetry(app)) {
-            Handler handler = new Handler(Looper.getMainLooper());
-            handler.postDelayed(() -> startHome(app), 6_000);
-            handler.postDelayed(() -> startHome(app), 15_000);
-        }
+        // After boot the unit shows its own screen; Android 14 lets us in front only with the overlay right
+        // or the accessibility service.
+        if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) startHome(context.getApplicationContext());
+        else bringHome(context);
     }
 }

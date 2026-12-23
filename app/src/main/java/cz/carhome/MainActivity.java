@@ -13,6 +13,7 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.TypedValue;
+import android.view.MotionEvent;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -95,6 +96,11 @@ public final class MainActivity extends Activity {
     }
 
     /** Another app took the screen: drop the background bitmap, icons, cover art and sensors. */
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        BootReceiver.cancelBringHome();
+        return super.dispatchTouchEvent(event);
+    }
+
     @Override protected void onStop() {
         visible = false;
         handler.removeCallbacks(tick);
