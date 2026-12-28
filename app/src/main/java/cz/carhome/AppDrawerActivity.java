@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -20,6 +21,7 @@ import android.widget.BaseAdapter;
 import android.widget.GridView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -40,6 +42,8 @@ public final class AppDrawerActivity extends Activity {
     private BaseAdapter adapter;
     private GridView grid;
     private LinearLayout settings;
+    private ScrollView panel;
+    private TextView diagnostics;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -88,8 +92,14 @@ public final class AppDrawerActivity extends Activity {
 
         settings = new LinearLayout(this);
         settings.setOrientation(LinearLayout.VERTICAL);
-        settings.setVisibility(View.GONE);
-        content.addView(settings, new LinearLayout.LayoutParams(MATCH, 0, 1f));
+        panel = new ScrollView(this);
+        panel.setVisibility(View.GONE);
+        panel.addView(settings);
+        content.addView(panel, new LinearLayout.LayoutParams(MATCH, 0, 1f));
+        diagnostics = text("", 20, Typeface.NORMAL, Color.LTGRAY);
+        diagnostics.setSingleLine(false);
+        diagnostics.setEllipsize(null);
+        settings.addView(diagnostics);
         ResolveInfo home = getPackageManager().resolveActivity(
                 new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY);
         if (home == null || !getPackageName().equals(home.activityInfo.packageName)) {
@@ -139,8 +149,9 @@ public final class AppDrawerActivity extends Activity {
 
     /** Setup rows live behind the menu button so they do not clutter the app list. */
     private void toggleSettings() {
-        boolean show = settings.getVisibility() != View.VISIBLE;
-        settings.setVisibility(show ? View.VISIBLE : View.GONE);
+        boolean show = panel.getVisibility() != View.VISIBLE;
+        panel.setVisibility(show ? View.VISIBLE : View.GONE);
+        showDiagnostics();
         grid.setVisibility(show ? View.GONE : View.VISIBLE);
     }
 
@@ -178,6 +189,21 @@ public final class AppDrawerActivity extends Activity {
         // Back from an uninstall: drop apps that are gone.
         apps = Apps.list(this);
         if (adapter != null) adapter.notifyDataSetChanged();
+        showDiagnostics();
+    }
+
+    private void showDiagnostics() {
+        String version;
+        try {
+            version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (PackageManager.NameNotFoundException e) {
+            version = "?";
+        }
+        diagnostics.setText("Verze " + version
+                + "  ·  služba usnadnění: " + (HomeKeyService.connected ? "BĚŽÍ" : "NEBĚŽÍ")
+                + "\nPoslední klávesa: " + Prefs.noted(this, "key")
+                + "\nPoslední probuzení: " + Prefs.noted(this, "wake")
+                + "\nPoslední start: " + Prefs.noted(this, "boot"));
     }
 
     @Override public void onWindowFocusChanged(boolean focus) {

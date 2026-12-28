@@ -34,6 +34,7 @@ public final class BootReceiver extends BroadcastReceiver {
     }
 
     @Override public void onReceive(Context context, Intent intent) {
+        Prefs.note(context, "boot", String.valueOf(intent.getAction()).replace("android.intent.action.", ""));
         WebAdmin.start(context);
         MediaWatcher.start(context);
         Brightness.start(context);

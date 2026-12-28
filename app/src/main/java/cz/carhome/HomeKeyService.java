@@ -17,6 +17,7 @@ public final class HomeKeyService extends AccessibilityService {
     /** Waking from sleep is no boot, and only a live process hears the screen come on. */
     private final BroadcastReceiver wake = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
+            Prefs.note(context, "wake", "rozsvícení");
             if (Prefs.bootRetry(context)) BootReceiver.bringHome(context);
         }
     };
@@ -26,12 +27,23 @@ public final class HomeKeyService extends AccessibilityService {
         registerReceiver(wake, new IntentFilter(Intent.ACTION_SCREEN_ON));
     }
 
+    /** True while the system has the service bound, i.e. the user enabled it and it survived. */
+    static volatile boolean connected;
+
+    @Override protected void onServiceConnected() {
+        connected = true;
+    }
+
     @Override public void onDestroy() {
+        connected = false;
         unregisterReceiver(wake);
         super.onDestroy();
     }
 
     @Override protected boolean onKeyEvent(KeyEvent event) {
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            Prefs.note(this, "key", KeyEvent.keyCodeToString(event.getKeyCode()));
+        }
         if (event.getKeyCode() != KeyEvent.KEYCODE_HOME) return false;
         if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
             startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));

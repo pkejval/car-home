@@ -2,6 +2,9 @@ package cz.carhome;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -60,6 +63,14 @@ final class Prefs {
     }
 
     /** After boot, take the screen back from the unit's own launcher (6 and 15 s); off so navigation is never pushed aside. */
+    /** What the unit last sent us, shown in the drawer: there is no other way to see it without ADB. */
+    static void note(Context c, String event, String detail) {
+        String time = new SimpleDateFormat("d.M. HH:mm:ss", Locale.ROOT).format(new Date());
+        sp(c).edit().putString("note." + event, time + " " + detail).apply();
+    }
+
+    static String noted(Context c, String event) { return sp(c).getString("note." + event, "nikdy"); }
+
     static boolean bootRetry(Context c) { return sp(c).getBoolean("bootRetry", true); }
 
     static void setBootRetry(Context c, boolean on) { sp(c).edit().putBoolean("bootRetry", on).apply(); }
