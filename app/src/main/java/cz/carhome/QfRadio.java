@@ -19,6 +19,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -73,7 +74,8 @@ final class QfRadio {
                         switch (method.getName()) {
                             case "onMcuInfoChanged":
                                 byte[] data = (byte[]) args[0];
-                                if (data != null) {
+                                // The MCU reports the whole car here; only the tuner's reports go further.
+                                if (data != null && data.length >= 2 && isTunerReport(data[0] & 0xff)) {
                                     byte[] copy = data.clone();
                                     MAIN.post(() -> receive(copy));
                                 }
@@ -215,9 +217,13 @@ final class QfRadio {
         }
     }
 
-    /** Reports start with their type byte; the MCU sends many others, which are ignored. */
+    private static boolean isTunerReport(int type) {
+        return type == 0xB0 || type == 0xB1 || type == 0xB6 || type == 0xB7;
+    }
+
+    /** Reports start with their type byte. They repeat, so only a change reaches the screen and the session. */
     private static void receive(byte[] d) {
-        if (d.length < 2) return;
+        String before = state();
         switch (d[0] & 0xff) {
             case 0xB0: // flags: bit 0 auto-scan, bit 3 seek, bit 4 stereo
                 searching = (d[1] & 0x09) != 0;
@@ -243,8 +249,12 @@ final class QfRadio {
             default:
                 return;
         }
-        status = String.format("Poslední zpráva tuneru: %02X", d[0] & 0xff);
-        changed();
+        status = "Tuner odpovídá";
+        if (!state().equals(before)) changed();
+    }
+
+    private static String state() {
+        return frequency + "|" + searching + stereo + "|" + name + "|" + text + "|" + Arrays.toString(presets) + status;
     }
 
     private static void show(int hundredths) {
