@@ -1,6 +1,14 @@
 package cz.carhome;
 
 import android.content.Context;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioFormat;
+import android.media.AudioManager;
+import android.media.AudioTrack;
+import android.media.MediaMetadata;
+import android.media.session.MediaSession;
+import android.media.session.PlaybackState;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
@@ -11,6 +19,8 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Locale;
 
 /**
  * The K706 tuner, driven through the vendor's MCU service as the built-in FM app does it. The service and
@@ -25,6 +35,8 @@ final class QfRadio {
     private static Object manager;
     private static Method send;
     private static Context app;
+    private static MediaSession session;
+    private static AudioFocusRequest focus;
 
     /** Frequency in hundredths of MHz (9340 = 93.40 MHz), 0 until the tuner reports or is told one. */
     static int frequency;
@@ -105,6 +117,82 @@ final class QfRadio {
         }
     }
 
+    /**
+     * Makes the radio the media source, so the steering wheel's next and previous go round the saved
+     * stations, with the screen closed too, until another app takes the audio focus. Needs {@link #connect}.
+     */
+    static void takeKeys() {
+        AudioAttributes attributes = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build();
+        if (session == null) {
+            session = new MediaSession(app, "CarHomeRadio");
+            session.setCallback(new MediaSession.Callback() {
+                @Override public void onSkipToNext() { step(1); }
+                @Override public void onSkipToPrevious() { step(-1); }
+            }, MAIN);
+            session.setPlaybackState(new PlaybackState.Builder()
+                    .setActions(PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS)
+                    .setState(PlaybackState.STATE_PLAYING, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f)
+                    .build());
+            focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(attributes)
+                    .setOnAudioFocusChangeListener(change -> {
+                        if (change == AudioManager.AUDIOFOCUS_LOSS) session.setActive(false);
+                    }, MAIN).build();
+        }
+        app.getSystemService(AudioManager.class).requestAudioFocus(focus);
+        session.setActive(true);
+        describe();
+        playSilence(attributes);
+    }
+
+    /** Android hands media buttons to whoever played audio last; the tuner's sound does not count as ours. */
+    private static void playSilence(AudioAttributes attributes) {
+        short[] silence = new short[4410];
+        try {
+            AudioTrack track = new AudioTrack.Builder().setAudioAttributes(attributes)
+                    .setAudioFormat(new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                            .setSampleRate(44100).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                    .setTransferMode(AudioTrack.MODE_STATIC)
+                    .setBufferSizeInBytes(silence.length * 2).build();
+            track.write(silence, 0, silence.length);
+            track.play();
+            MAIN.postDelayed(track::release, 500);
+        } catch (RuntimeException e) {
+            Log.w(BootReceiver.TAG, "Silent track failed: " + e);
+        }
+    }
+
+    /** Station and radio text for the home screen's player and anything else reading media sessions. */
+    private static void describe() {
+        if (session == null || frequency <= 0) return;
+        String at = mhz(frequency) + " MHz";
+        session.setMetadata(new MediaMetadata.Builder()
+                .putString(MediaMetadata.METADATA_KEY_TITLE, name.isEmpty() ? at : name)
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, !text.isEmpty() ? text : name.isEmpty() ? null : at)
+                .build());
+    }
+
+    static String mhz(int hundredths) {
+        return String.format(Locale.GERMANY, "%.1f", hundredths / 100f);
+    }
+
+    /** The saved stations; before any is saved, the tuner's own presets. */
+    static List<Integer> stations() {
+        List<Integer> list = Prefs.favouriteStations(app);
+        if (list.isEmpty()) {
+            for (int f : presets) if (f > 0 && !list.contains(f)) list.add(f);
+        }
+        return list;
+    }
+
+    /** Tunes the next (1) or previous (-1) station in the list, going round. */
+    static void step(int direction) {
+        List<Integer> list = stations();
+        if (list.isEmpty()) return;
+        int at = list.indexOf(frequency);
+        tune(list.get(at < 0 ? 0 : (at + direction + list.size()) % list.size()));
+    }
+
     static void tune(int hundredths) {
         if (!command(0x00, hundredths >> 8, hundredths)) return;
         show(hundredths);
@@ -173,6 +261,7 @@ final class QfRadio {
     private static int word(byte[] d, int at) { return (d[at] & 0xff) << 8 | (d[at + 1] & 0xff); }
 
     private static void changed() {
+        describe();
         if (onChange != null) onChange.run();
     }
 }

@@ -13,7 +13,6 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.List;
-import java.util.Locale;
 
 /** Radio screen in place of the unit's FM app: station, frequency, seek and saved stations. */
 public final class RadioActivity extends Activity {
@@ -60,10 +59,10 @@ public final class RadioActivity extends Activity {
         // The big buttons go round the saved stations: that is what gets pressed while driving.
         LinearLayout tuner = new LinearLayout(this);
         tuner.setGravity(Gravity.CENTER_VERTICAL);
-        tuner.addView(button(IconButton.Kind.PREVIOUS, v -> cycle(-1)), new LinearLayout.LayoutParams(px(140), px(140)));
+        tuner.addView(button(IconButton.Kind.PREVIOUS, v -> QfRadio.step(-1)), new LinearLayout.LayoutParams(px(140), px(140)));
         frequency = text("", 150, Color.WHITE);
         tuner.addView(frequency, new LinearLayout.LayoutParams(0, WRAP, 1f));
-        tuner.addView(button(IconButton.Kind.NEXT, v -> cycle(1)), new LinearLayout.LayoutParams(px(140), px(140)));
+        tuner.addView(button(IconButton.Kind.NEXT, v -> QfRadio.step(1)), new LinearLayout.LayoutParams(px(140), px(140)));
         content.addView(tuner, new LinearLayout.LayoutParams(MATCH, 0, 1f));
 
         LinearLayout tuning = new LinearLayout(this);
@@ -107,7 +106,7 @@ public final class RadioActivity extends Activity {
     @Override protected void onStart() {
         super.onStart();
         QfRadio.onChange = this::show;
-        QfRadio.connect(this);
+        if (QfRadio.connect(this)) QfRadio.takeKeys();
         show();
     }
 
@@ -124,38 +123,20 @@ public final class RadioActivity extends Activity {
     private void show() {
         station.setText(QfRadio.searching ? "Hledám…" : QfRadio.name.isEmpty() ? "Rádio" : QfRadio.name);
         song.setText(QfRadio.text);
-        frequency.setText(QfRadio.frequency > 0 ? mhz(QfRadio.frequency) : "--");
+        frequency.setText(QfRadio.frequency > 0 ? QfRadio.mhz(QfRadio.frequency) : "--");
         boolean saved = Prefs.favouriteStations(this).contains(QfRadio.frequency);
         save.setText(saved ? "★ Uloženo" : "☆ Uložit");
         save.setTextColor(saved ? Ui.YELLOW : Color.WHITE);
         tiles.removeAllViews();
-        for (int f : stations()) {
+        for (int f : QfRadio.stations()) {
             String name = Prefs.stationName(this, f);
-            TextView tile = pill(name.isEmpty() ? mhz(f) : name + "\n" + mhz(f), v -> QfRadio.tune(f));
+            TextView tile = pill(name.isEmpty() ? QfRadio.mhz(f) : name + "\n" + QfRadio.mhz(f), v -> QfRadio.tune(f));
             if (f == QfRadio.frequency) tile.setTextColor(Ui.YELLOW);
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(px(176), MATCH);
             p.rightMargin = px(12);
             tiles.addView(tile, p);
         }
         status.setText(QfRadio.status + (QfRadio.stereo ? "  ·  stereo" : ""));
-    }
-
-    private static String mhz(int hundredths) { return String.format(Locale.GERMANY, "%.1f", hundredths / 100f); }
-
-    /** The driver's saved stations; until there are any, the tuner's own presets. */
-    private List<Integer> stations() {
-        List<Integer> list = Prefs.favouriteStations(this);
-        if (list.isEmpty()) {
-            for (int f : QfRadio.presets) if (f > 0 && !list.contains(f)) list.add(f);
-        }
-        return list;
-    }
-
-    private void cycle(int direction) {
-        List<Integer> list = stations();
-        if (list.isEmpty()) return;
-        int at = list.indexOf(QfRadio.frequency);
-        QfRadio.tune(list.get(at < 0 ? 0 : (at + direction + list.size()) % list.size()));
     }
 
     private void step(int delta) {
