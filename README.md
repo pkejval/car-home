@@ -36,7 +36,7 @@ Adresa je IP jednotky v síti (zjistíte ji v nastavení Wi-Fi jednotky nebo v r
 
 ## Data z auta (CAN)
 
-`CarData` drží rychlost a seznam doplňkových hodnot (`CarData.extras`, např. „Chladivo“ → „88 °C“), které se vykreslí pod rychlostí. Zatím je plní jen GPS; zdroj z CAN dekodéru jednotky se doplní, jakmile bude známo, jak jednotka data zpřístupňuje.
+`CarData` drží rychlost z GPS a připravená pole pro napětí, světla a doplňkové údaje z auta. [Dokumentace CANBUS pro K706 a Nissan Juke](docs/k706-canbus.md) popisuje ověřené zdroje, zprávy dekodéru Raise a postup integrace.
 
 ## Build a vydání
 
