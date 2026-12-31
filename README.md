@@ -4,7 +4,7 @@ Lehký launcher pro Android hlavní jednotku do auta (Nissan Juke 1.5 dCi 2015, 
 
 ## Obrazovka
 
-- **uprostřed** obří číslo rychlosti (GPS, později CAN) s tenkým pruhem, který se s rychlostí rozsvěcuje ze žluté přes oranžovou do červené; pod ním žlutá karta s přehrávaným médiem (rádio, YouTube Music, Spotify, Bluetooth…), obalem alba a tlačítky předchozí / play-pause / další
+- **uprostřed** obří číslo rychlosti (z CANu kalibrovaná podle GPS, jinak GPS) s tenkým pruhem, který se s rychlostí rozsvěcuje ze žluté přes oranžovou do červené; pod ním žlutá karta s přehrávaným médiem (rádio, YouTube Music, Spotify, Bluetooth…), obalem alba a tlačítky předchozí / play-pause / další
 - **vlevo** až 5 připnutých aplikací a žlutý čtverec všech aplikací (podržením aplikace v seznamu ji připnete nebo odepnete; pořadí se mění podržením žlutého tlačítka všech aplikací, u ikon se objeví šipky, ✓ režim ukončí)
 - **vpravo** hodiny, datum, počasí a teplota z [Open-Meteo](https://open-meteo.com/) (podle GPS, bez API klíče)
 - styl podle Juke: černá, syté žluté plochy a dva žluté „bumerangové“ pruhy s černými proužky
@@ -36,7 +36,7 @@ Adresa je IP jednotky v síti (zjistíte ji v nastavení Wi-Fi jednotky nebo v r
 
 ## Data z auta (CAN)
 
-Na K706 ukazuje Car Home napájecí napětí vedle Wi-Fi. Pro rychlost používá GPS a po kalibraci může při výpadku GPS zobrazit přepočtenou rychlost z CANBUSu. [Dokumentace CANBUS pro K706 a Nissan Juke](docs/k706-canbus.md) popisuje ověřené zdroje, formát dat a nastavení sdílení rychlosti.
+Na K706 ukazuje Car Home napájecí napětí vedle Wi-Fi. Rychlost bere primárně z CANBUSu, přepočtenou koeficientem naučeným z GPS (auto ukazuje víc, než jede). Dokud se koeficient nenaučí, zobrazuje GPS. [Dokumentace CANBUS pro K706 a Nissan Juke](docs/k706-canbus.md) popisuje ověřené zdroje, formát dat a nastavení sdílení rychlosti.
 
 ## Vestavěné FM rádio
 

@@ -34,7 +34,7 @@ public final class MainActivity extends Activity {
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final QfSpeed qfSpeed = new QfSpeed();
+    private final QfSpeed qfSpeed = new QfSpeed(this::showSpeed);
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             speed.setSpeed(CarData.speed());
@@ -87,7 +87,7 @@ public final class MainActivity extends Activity {
         qfSpeed.start(this);
         Gps.start(this);
         status.start();
-        Gps.setOnFix(() -> { speed.setSpeed(CarData.speed()); updateDriving(); updateTrip(); });
+        Gps.setOnFix(() -> { showSpeed(); updateTrip(); });
         Place.setOnChange(this::updateTrip);
         Weather.start(this, this::updateWeather);
         buildDock();
@@ -403,6 +403,11 @@ public final class MainActivity extends Activity {
 
     private void updateProgress() {
         playButton.setProgress(MediaWatcher.info().progress());
+    }
+
+    private void showSpeed() {
+        speed.setSpeed(CarData.speed());
+        updateDriving();
     }
 
     /** Nearest town and road, shown under the speed once the GPS knows them. */

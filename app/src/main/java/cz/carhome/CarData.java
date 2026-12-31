@@ -62,15 +62,17 @@ final class CarData {
         return (speedCalibration.factor() - 1f) * 100f;
     }
 
-    /** Uses recent GPS as the reference and calibrated vehicle speed as a fallback. */
+    /**
+     * Vehicle speed leads (precise and smooth), scaled by what GPS has taught us, because the car's figure
+     * reads high. Until that scale is learned GPS is shown, and the raw vehicle figure only without GPS.
+     */
     static synchronized float speed() {
         long now = SystemClock.elapsedRealtime();
+        float vehicle = now - vehicleAt < VEHICLE_STALE_MS ? vehicleKmh : Float.NaN;
+        float corrected = speedCalibration.corrected(vehicle);
+        if (!Float.isNaN(corrected)) return corrected;
         float gps = now - gpsAt < STALE_MS ? gpsKmh : Float.NaN;
-        if (gpsReliable && !Float.isNaN(gps)) return gps;
-        if (now - vehicleAt < VEHICLE_STALE_MS) {
-            float corrected = speedCalibration.corrected(vehicleKmh);
-            if (!Float.isNaN(corrected)) return corrected;
-        }
-        return gps;
+        if (Float.isNaN(vehicle) || (gpsReliable && !Float.isNaN(gps))) return gps;
+        return vehicle;
     }
 }

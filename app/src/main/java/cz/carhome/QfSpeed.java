@@ -14,7 +14,11 @@ final class QfSpeed extends BroadcastReceiver {
     private static final String ACTION = "com.qf.vehicle.action.DATA_SHARE";
     private static final String EXTRA = "extra_DATA_SHARE";
     private static final String JUKE = "[Nissan] - [Juke] - [10-14]";
+    private final Runnable onSpeed;
     private boolean registered;
+
+    /** @param onSpeed run on the main thread after each new vehicle reading */
+    QfSpeed(Runnable onSpeed) { this.onSpeed = onSpeed; }
 
     void start(Context context) {
         String profile = Settings.System.getString(context.getContentResolver(), "can_current_car_mode");
@@ -42,7 +46,9 @@ final class QfSpeed extends BroadcastReceiver {
         if (Settings.System.getInt(context.getContentResolver(), "KeyGotSpeedDataFromCanbox", 0) == 0) return;
         if (Settings.System.getInt(context.getContentResolver(), "KeyGotSpeedDataFromOdb", 0) != 0) return;
         int kmh = decodeSpeed(intent.getByteArrayExtra(EXTRA));
-        if (kmh >= 0) CarData.setVehicleSpeed(kmh, SystemClock.elapsedRealtime());
+        if (kmh < 0) return;
+        CarData.setVehicleSpeed(kmh, SystemClock.elapsedRealtime());
+        onSpeed.run();
     }
 
     /** QF re-packs Raise data as a 79-byte car-body record with a big-endian speed field. */
