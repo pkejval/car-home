@@ -58,4 +58,4 @@ adb -s "$RADIO" shell dumpsys activity broadcasts | grep -F 'com.qf.radio.update
 
 - Registrace: `McuManager.RPC_RequestMcuInfoChangedListener(McuListener)` a transakce `1001` s názvem balíčku.
 - Povely: `RPC_SendMcuMsgData(0xA0, data, 3)`. Ladění `00 hi lo` (setiny MHz), vyhledávání dolů `01 00 00`, nahoru `02 00 00`.
-- Zprávy (první bajt je typ): `B0` příznaky (bit 0 auto-scan, bit 3 vyhledávání, bit 4 stereo), `B1` pásmo, předvolba, frekvence a šest předvoleb, `B6` osm znaků názvu stanice z RDS.
+- Zprávy (první bajt je typ): `B0` příznaky (bit 0 auto-scan, bit 3 vyhledávání, bit 4 stereo), `B1` pásmo, předvolba, frekvence a šest předvoleb, `B6` osm znaků názvu stanice z RDS, `B7` RDS RadioText (poslední dva bajty k textu nepatří).

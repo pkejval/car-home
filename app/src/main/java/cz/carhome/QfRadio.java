@@ -30,6 +30,8 @@ final class QfRadio {
     static int frequency;
     static final int[] presets = new int[PRESETS];
     static String name = "";
+    /** RDS radio text: most stations put the song playing there. */
+    static String text = "";
     static boolean stereo;
     static boolean searching;
     /** Why the tuner is unreachable, or what last arrived from it; for the screen's status line. */
@@ -105,9 +107,7 @@ final class QfRadio {
 
     static void tune(int hundredths) {
         if (!command(0x00, hundredths >> 8, hundredths)) return;
-        frequency = hundredths;
-        name = Prefs.stationName(app, frequency);
-        Prefs.setRadioFrequency(app, frequency);
+        show(hundredths);
         changed();
     }
 
@@ -138,25 +138,36 @@ final class QfRadio {
             case 0xB1: // band, preset index, current frequency, then six presets, all big-endian
                 if (d.length < 5 + 2 * PRESETS) return;
                 int now = word(d, 3);
-                if (now != frequency) {
-                    frequency = now;
-                    name = Prefs.stationName(app, now);
-                    Prefs.setRadioFrequency(app, now);
-                }
+                if (now != frequency) show(now);
                 for (int i = 0; i < PRESETS; i++) presets[i] = word(d, 5 + 2 * i);
                 break;
             case 0xB6: // RDS station name, eight characters
                 if (d.length < 9) return;
-                String ps = new String(d, 1, 8, StandardCharsets.ISO_8859_1).replaceAll("\\p{Cntrl}", "").trim();
+                String ps = clean(d, 8);
                 if (ps.isEmpty() || searching) return;
                 name = ps;
                 Prefs.setStationName(app, frequency, ps);
+                break;
+            case 0xB7: // RDS radio text, followed by two bytes that are not part of it
+                if (d.length < 4 || searching) return;
+                text = clean(d, d.length - 3);
                 break;
             default:
                 return;
         }
         status = String.format("Poslední zpráva tuneru: %02X", d[0] & 0xff);
         changed();
+    }
+
+    private static void show(int hundredths) {
+        frequency = hundredths;
+        name = Prefs.stationName(app, hundredths);
+        text = "";
+        Prefs.setRadioFrequency(app, hundredths);
+    }
+
+    private static String clean(byte[] d, int length) {
+        return new String(d, 1, length, StandardCharsets.UTF_8).replaceAll("\\p{Cntrl}+", " ").trim();
     }
 
     private static int word(byte[] d, int at) { return (d[at] & 0xff) << 8 | (d[at + 1] & 0xff); }

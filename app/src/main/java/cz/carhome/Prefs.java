@@ -2,6 +2,8 @@ package cz.carhome;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import java.util.Collections;
+import android.text.TextUtils;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -80,6 +82,22 @@ final class Prefs {
 
     static void setStationName(Context c, int hundredths, String name) {
         sp(c).edit().putString("station." + hundredths, name).apply();
+    }
+
+    /** Frequencies the driver saved, lowest first. */
+    static List<Integer> favouriteStations(Context c) {
+        List<Integer> list = new ArrayList<>();
+        for (String f : sp(c).getString("favourites", "").split(",")) {
+            if (!f.isEmpty()) list.add(Integer.parseInt(f));
+        }
+        return list;
+    }
+
+    static void toggleFavouriteStation(Context c, int hundredths) {
+        List<Integer> list = favouriteStations(c);
+        if (!list.remove(Integer.valueOf(hundredths))) list.add(hundredths);
+        Collections.sort(list);
+        sp(c).edit().putString("favourites", TextUtils.join(",", list)).apply();
     }
 
     static boolean bootRetry(Context c) { return sp(c).getBoolean("bootRetry", true); }
