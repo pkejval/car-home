@@ -71,6 +71,17 @@ final class Prefs {
 
     static String noted(Context c, String event) { return sp(c).getString("note." + event, "nikdy"); }
 
+    static int radioFrequency(Context c) { return sp(c).getInt("radioFrequency", 0); }
+
+    static void setRadioFrequency(Context c, int hundredths) { sp(c).edit().putInt("radioFrequency", hundredths).apply(); }
+
+    /** RDS names heard so far, so presets can show them before the tuner visits them again. */
+    static String stationName(Context c, int hundredths) { return sp(c).getString("station." + hundredths, ""); }
+
+    static void setStationName(Context c, int hundredths, String name) {
+        sp(c).edit().putString("station." + hundredths, name).apply();
+    }
+
     static boolean bootRetry(Context c) { return sp(c).getBoolean("bootRetry", true); }
 
     static void setBootRetry(Context c, boolean on) { sp(c).edit().putBoolean("bootRetry", on).apply(); }

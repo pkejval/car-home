@@ -51,3 +51,11 @@ adb -s "$RADIO" shell pm path com.android.fmradio.ext
 adb -s "$RADIO" shell dumpsys media_session
 adb -s "$RADIO" shell dumpsys activity broadcasts | grep -F 'com.qf.radio.update_action'
 ```
+
+## Přímé řízení tuneru z Car Home
+
+`QfRadio` komunikuje s tunerem přes systémovou službu `mcu_service`, stejně jako FM aplikace. Protokol je odvozený ze statické analýzy referenčního APK a na jednotce zatím není ověřený.
+
+- Registrace: `McuManager.RPC_RequestMcuInfoChangedListener(McuListener)` a transakce `1001` s názvem balíčku.
+- Povely: `RPC_SendMcuMsgData(0xA0, data, 3)`. Ladění `00 hi lo` (setiny MHz), vyhledávání dolů `01 00 00`, nahoru `02 00 00`.
+- Zprávy (první bajt je typ): `B0` příznaky (bit 0 auto-scan, bit 3 vyhledávání, bit 4 stereo), `B1` pásmo, předvolba, frekvence a šest předvoleb, `B6` osm znaků názvu stanice z RDS.
