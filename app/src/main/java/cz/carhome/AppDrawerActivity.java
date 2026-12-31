@@ -10,6 +10,8 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.RemoteException;
+import android.os.IBinder;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.TypedValue;
@@ -203,7 +205,23 @@ public final class AppDrawerActivity extends Activity {
                 + "  ·  služba usnadnění: " + (HomeKeyService.connected ? "BĚŽÍ" : "NEBĚŽÍ")
                 + "\nPoslední klávesa: " + Prefs.noted(this, "key")
                 + "\nPoslední probuzení: " + Prefs.noted(this, "wake")
-                + "\nPoslední start: " + Prefs.noted(this, "boot"));
+                + "\nPoslední start: " + Prefs.noted(this, "boot")
+                + "\nSlužba tuneru (MCU): " + mcuService());
+    }
+
+    /**
+     * Whether an ordinary app can reach the vendor service the built-in radio drives the tuner through.
+     * Only looks the service up and reads its interface name; nothing is sent to it.
+     */
+    @SuppressWarnings("PrivateApi")
+    private static String mcuService() {
+        try {
+            IBinder binder = (IBinder) Class.forName("android.os.ServiceManager")
+                    .getMethod("getService", String.class).invoke(null, "mcu_service");
+            return binder == null ? "nedostupná" : "dostupná (" + binder.getInterfaceDescriptor() + ")";
+        } catch (ReflectiveOperationException | RemoteException | SecurityException e) {
+            return "nedostupná (" + e.getClass().getSimpleName() + ")";
+        }
     }
 
     @Override public void onWindowFocusChanged(boolean focus) {
