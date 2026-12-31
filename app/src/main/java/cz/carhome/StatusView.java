@@ -1,5 +1,6 @@
 package cz.carhome;
 
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -16,18 +17,28 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+
 /**
- * The slim status line that replaces the system status bar: connection and its strength and, once
- * a CAN reader supplies it, the battery voltage. The network callback only runs while
- * the dashboard is visible.
+ * The slim status line shows network strength and the vehicle supply voltage when available.
+ * The listeners only run while the dashboard is visible.
  */
 final class StatusView extends View {
     private static final int ON = 0xFFD5D8DE, OFF = 0xFF3A3C44;
     private static final float H = 40f;
+    private static final String QF_VOLTAGE_CHANGED = "com.qf.action.update_battery_power";
+    private static final String QF_VOLTAGE_PROPERTY = "sys.qf.update_battery_power";
 
     private final float u;
     private final Context context;
-    private volatile float batteryVolts = Float.NaN;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private float batteryVolts = Float.NaN;
+    private float qfVolts = Float.NaN;
+    private boolean voltageReceiverRegistered;
+    private boolean voltageReadPending;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF arc = new RectF();
@@ -35,6 +46,12 @@ final class StatusView extends View {
     private volatile boolean wifi, cellular, online;
     private volatile float strength = 1f;           // 0..1; 1 when the system does not say
     private boolean registered;
+
+    private final BroadcastReceiver voltageReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            readQfVoltage();
+        }
+    };
 
     private final ConnectivityManager.NetworkCallback callback = new ConnectivityManager.NetworkCallback() {
         @Override public void onCapabilitiesChanged(Network network, NetworkCapabilities caps) {
@@ -65,9 +82,19 @@ final class StatusView extends View {
     }
 
     void start() {
+        if (!voltageReceiverRegistered) {
+            IntentFilter filter = new IntentFilter(QF_VOLTAGE_CHANGED);
+            if (Build.VERSION.SDK_INT >= 33) {
+                context.registerReceiver(voltageReceiver, filter, Context.RECEIVER_EXPORTED);
+            } else {
+                context.registerReceiver(voltageReceiver, filter);
+            }
+            voltageReceiverRegistered = true;
+            readQfVoltage();
+        }
         if (registered) return;
         try {
-            manager.registerDefaultNetworkCallback(callback, new Handler(Looper.getMainLooper()));
+            manager.registerDefaultNetworkCallback(callback, main);
             registered = true;
         } catch (RuntimeException e) {
             // No connectivity service rights; the icon simply stays "offline".
@@ -75,9 +102,46 @@ final class StatusView extends View {
     }
 
     void stop() {
+        if (voltageReceiverRegistered) {
+            context.unregisterReceiver(voltageReceiver);
+            voltageReceiverRegistered = false;
+        }
         if (!registered) return;
         manager.unregisterNetworkCallback(callback);
         registered = false;
+    }
+
+    private void readQfVoltage() {
+        if (voltageReadPending) return;
+        voltageReadPending = true;
+        new Thread(() -> {
+            float volts = readQfVoltageProperty();
+            main.post(() -> {
+                voltageReadPending = false;
+                if (!voltageReceiverRegistered) return;
+                qfVolts = volts;
+                invalidate();
+            });
+        }, "supply-voltage").start();
+    }
+
+    /** QF exposes the supply voltage in tenths of a volt, outside the Android battery API. */
+    private static float readQfVoltageProperty() {
+        Process process = null;
+        try {
+            process = new ProcessBuilder("/system/bin/getprop", QF_VOLTAGE_PROPERTY).start();
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+                String value = reader.readLine();
+                if (value == null || value.isEmpty()) return Float.NaN;
+                int tenths = Integer.parseInt(value.trim());
+                return tenths >= 80 && tenths <= 170 ? tenths / 10f : Float.NaN;
+            }
+        } catch (IOException | NumberFormatException | SecurityException e) {
+            return Float.NaN;
+        } finally {
+            if (process != null) process.destroy();
+        }
     }
 
     /**
@@ -96,7 +160,9 @@ final class StatusView extends View {
     @Override protected void onDraw(Canvas c) {
         c.scale(u, u);
         float width = getWidth() / u;
-        float v = Float.isNaN(CarData.voltage) ? batteryVolts : CarData.voltage;
+        float v = CarData.voltage;
+        if (Float.isNaN(v)) v = qfVolts;
+        if (Float.isNaN(v)) v = batteryVolts;
         String volts = Float.isNaN(v) ? null : String.format(java.util.Locale.ROOT, "%.1f V", v);
         float total = 46f + (volts == null ? 0f : 24f + text.measureText(volts));
         float x = width - total;                       // right-aligned in the clock column

@@ -168,6 +168,10 @@ public final class WebAdmin {
         state.put("version", info.versionName);
         float speed = CarData.speed();
         state.put("speed", Float.isNaN(speed) ? JSONObject.NULL : Math.round(speed));
+        float vehicleSpeed = CarData.rawVehicleSpeed();
+        float correction = CarData.vehicleSpeedCorrectionPercent();
+        state.put("vehicleSpeed", Float.isNaN(vehicleSpeed) ? JSONObject.NULL : vehicleSpeed);
+        state.put("vehicleSpeedCorrectionPercent", Float.isNaN(correction) ? JSONObject.NULL : correction);
         JSONObject extras = new JSONObject();
         synchronized (CarData.extras) {
             for (Map.Entry<String, String> e : CarData.extras.entrySet()) extras.put(e.getKey(), e.getValue());

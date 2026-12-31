@@ -26,7 +26,7 @@ Tyto údaje poskytuje firmware jednotky přes MCU nebo vlastní systémové rozh
 | Ruční brzda | `Settings.Global`, klíč `qf.vehilce.handbrake`. Překlep je součástí názvu. | `1` | Stavová ikona po ověření změny signálu v autě. |
 | Zpátečka | Systémová vlastnost `sys.qf.backcar_state`. | `false` | Stavový údaj. Změnu při zařazení zpátečky je třeba ověřit. |
 
-Přístup ověřený z ADB shellu nemusí být dostupný z běžného procesu `cz.carhome`. Ověř čtení v nainstalované aplikaci bez rootu. `android.os.SystemProperties` je interní Android API. Pokud čtení selže, zobraz chybějící hodnotu jako nedostupnou.
+Dočasná testovací aplikace s běžnými oprávněními na tomto K706 pomocí `getprop` načetla a vykreslila 11,6 V. Car Home čte napětí při otevření a po oznámení změny. U jiných konfigurací ověř dostupnost vlastností z běžného procesu aplikace. Když není k dispozici hodnota QF, stavový řádek použije platné napětí z Android rozhraní baterie.
 
 ## Vstupní zprávy, které zná parser Raise pro Juke
 
@@ -58,7 +58,17 @@ V tomto parseru jsem nenašel teplotu chladicí kapaliny, množství paliva ani 
 
 ## Jak data připojit do Car Home
 
-1. **Začni napětím a světly.** Po ověření přístupu z procesu aplikace napájej `CarData.voltage` a `CarData.headlights`. Pro napětí načti počáteční hodnotu a aktualizuj ji po broadcastu. V `StatusView` už je zobrazení napětí a `Brightness` už používá příznak světel.
+### Rychlost v launcheru
+
+Car Home na profilu Juke 2010–2014 poslouchá systémový broadcast `com.qf.vehicle.action.DATA_SHARE`. V poli `extra_DATA_SHARE` očekává záznam o délce 79 bajtů s hlavičkou `2e 02`. Rychlost je neznaménkové big-endian číslo na indexech 7 a 8. Jde o formát broadcastu QF, zatímco původní zpráva Raise `0x6A` používá little-endian. Přijímač vyžaduje, aby odesílatel měl systémové oprávnění `WRITE_SECURE_SETTINGS`.
+
+Firmware vysílá údaje o karoserii, pokud má některý z balíčků v globálním seznamu `KeyAllPackages` aktivní volbu `<balíček>KeyShareCarbodyState`. Na jednotce byl v seznamu `com.qf.backcar`, jehož sdílení rychlosti nebylo zapnuté. Pro Car Home přidej do čárkami odděleného seznamu `cz.carhome` a nastav globální klíč `cz.carhomeKeyShareCarbodyState` na `1`. Zachovej ostatní položky seznamu. Provádí se jednorázově přes ADB, protože běžný launcher nemá oprávnění měnit `Settings.Global`. Jakmile firmware potvrdí příjem rychlosti nebo dalších jízdních údajů z CAN dekodéru, nastaví `KeyGotSpeedDataFromCanbox`; launcher tento příznak kontroluje.
+
+Kalibrace používá medián 15 dvojic `GPS / CAN` z ustálené jízdy nad 20 km/h. Přijímá jen GPS fixy s deklarovanou přesností rychlosti do 1 m/s a páruje je s CAN hodnotou v časovém odstupu nejvýše 750 ms. Naučený faktor se uloží. Čerstvá kvalitní GPS má přednost a při jejím výpadku se použije čerstvá přepočtená CAN hodnota, pokud je kalibrace hotová. Hodnota `vehicleSpeedCorrectionPercent` v `/api/state` je procento, které launcher přičítá k rychlosti z auta. `vehicleSpeed` obsahuje poslední čerstvou hodnotu z auta v km/h.
+
+### Ostatní zdroje a ověřování
+
+1. **Ověř světla.** `Brightness` už používá příznak `CarData.headlights`. Při integraci ověř čtení stavu světel z procesu aplikace a jeho změny při přepnutí světel.
 2. **Ověř přístup k Binder službě.** Zkus explicitní `bindService` na `com.qf.vehicle/.service.VehicleService` s akcí `com.qf.vehicle.service.ACTION_CAN_SERVICE`. Manifest službu exportuje. Přístup z běžné aplikace a konkrétní Binder rozhraní ověř na jednotce. Na této jednotce má `Settings.Global.KeyRemoteDemandType` hodnotu `0`, pro kterou analyzovaný firmware vybírá `AidlFeature4App`. Hodnota `1` vybírá `AidlFeature4Sys`. Firmware obsahuje `ICanBusServiceFeature` a `ICanBusServiceCallback` s metodami `onGetPackedData(byte[])` a `onGetSrcData(byte[])`. K registraci obsahuje mimo jiné `addCarbodyStateCallBack`, `addDoorWindowCallBack`, `addAcStateCallBack`, `addRadarStateCallBack`, `addSWCAngleCallBack` a `addCanbusRawDataCallBack`. Při integraci použij přesné rozhraní a formát payloadu z odpovídající verze firmwaru. Ověř také, zda raw callback vrací rámce Raise nebo payload obalený protokolem QF.
 3. **Zachyť reálné změny.** Při stání postupně otevři dveře a kufr, přepni světla a změň nastavení klimatizace. Rychlost, otáčky a vzdálenost porovnej se současným údajem přístrojovky. Zachyť počáteční stav i změny. U TPMS ověř jednotku, naplnění všech čtyř kol a chování při výpadku senzoru.
 4. **Mapuj potvrzené údaje do aplikace.** Pro rychlost vedle stávající GPS udržuj samostatnou CAN hodnotu a její čas přijetí. Zobraz čerstvý CAN vzorek před GPS a při výpadku přejdi zpět na GPS. Současný `CarData.speed()` používá limit stáří 5 sekund. Ostatní položky dávej do `CarData.extras` až po prvním platném vzorku a používej odpovídající jednotky.

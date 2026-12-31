@@ -7,14 +7,18 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Live vehicle values shown on the dashboard. Today only GPS feeds the speed;
- * a CAN/OBD reader fills {@link #extras} (label to text) and may overwrite the speed.
+ * Live vehicle values shown on the dashboard.
  */
 final class CarData {
     private static final long STALE_MS = 5_000;
+    private static final long VEHICLE_STALE_MS = 2_500;
+    private static final SpeedCalibration speedCalibration = new SpeedCalibration();
 
-    private static volatile float speedKmh = Float.NaN;
-    private static volatile long speedAt;
+    private static float gpsKmh = Float.NaN;
+    private static long gpsAt;
+    private static boolean gpsReliable;
+    private static float vehicleKmh = Float.NaN;
+    private static long vehicleAt;
 
     /** Headlights on; set by a CAN reader, which dims the screen. Until one exists it stays false. */
     static volatile boolean headlights;
@@ -27,13 +31,46 @@ final class CarData {
 
     private CarData() { }
 
-    static void setSpeed(float kmh) {
-        speedKmh = kmh;
-        speedAt = SystemClock.elapsedRealtime();
+    static synchronized float setGpsSpeed(float displayKmh, float rawKmh, long at, boolean reliable) {
+        if (at <= gpsAt) return speedCalibration.factor();
+        gpsKmh = displayKmh;
+        gpsAt = at;
+        gpsReliable = reliable;
+        speedCalibration.observe(rawKmh, at, vehicleKmh, vehicleAt);
+        return speedCalibration.factor();
     }
 
-    /** Current speed in km/h, or NaN when no source delivered a value recently. */
-    static float speed() {
-        return SystemClock.elapsedRealtime() - speedAt < STALE_MS ? speedKmh : Float.NaN;
+    static synchronized void setVehicleSpeed(float kmh, long at) {
+        vehicleKmh = kmh;
+        vehicleAt = at;
+    }
+
+    static synchronized void clearVehicleSpeed() {
+        vehicleKmh = Float.NaN;
+        vehicleAt = 0;
+    }
+
+    static synchronized void restoreSpeedFactor(float factor) {
+        if (Float.isNaN(speedCalibration.factor())) speedCalibration.restore(factor);
+    }
+
+    static synchronized float rawVehicleSpeed() {
+        return SystemClock.elapsedRealtime() - vehicleAt < VEHICLE_STALE_MS ? vehicleKmh : Float.NaN;
+    }
+
+    static synchronized float vehicleSpeedCorrectionPercent() {
+        return (speedCalibration.factor() - 1f) * 100f;
+    }
+
+    /** Uses recent GPS as the reference and calibrated vehicle speed as a fallback. */
+    static synchronized float speed() {
+        long now = SystemClock.elapsedRealtime();
+        float gps = now - gpsAt < STALE_MS ? gpsKmh : Float.NaN;
+        if (gpsReliable && !Float.isNaN(gps)) return gps;
+        if (now - vehicleAt < VEHICLE_STALE_MS) {
+            float corrected = speedCalibration.corrected(vehicleKmh);
+            if (!Float.isNaN(corrected)) return corrected;
+        }
+        return gps;
     }
 }

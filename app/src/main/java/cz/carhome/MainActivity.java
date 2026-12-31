@@ -34,6 +34,7 @@ public final class MainActivity extends Activity {
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private final QfSpeed qfSpeed = new QfSpeed();
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             speed.setSpeed(CarData.speed());
@@ -83,6 +84,7 @@ public final class MainActivity extends Activity {
         Brightness.start(this);
         Brightness.setOnChange(this::applyBrightness);
         applyBrightness();
+        qfSpeed.start(this);
         Gps.start(this);
         status.start();
         Gps.setOnFix(() -> { speed.setSpeed(CarData.speed()); updateDriving(); updateTrip(); });
@@ -106,6 +108,7 @@ public final class MainActivity extends Activity {
         handler.removeCallbacks(tick);
         Weather.stop();
         status.stop();
+        qfSpeed.stop(this);
         Gps.setOnFix(null);
         Place.setOnChange(null);
         Gps.stop();

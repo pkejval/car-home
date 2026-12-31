@@ -36,11 +36,15 @@ Adresa je IP jednotky v síti (zjistíte ji v nastavení Wi-Fi jednotky nebo v r
 
 ## Data z auta (CAN)
 
-`CarData` drží rychlost z GPS a připravená pole pro napětí, světla a doplňkové údaje z auta. [Dokumentace CANBUS pro K706 a Nissan Juke](docs/k706-canbus.md) popisuje ověřené zdroje, zprávy dekodéru Raise a postup integrace.
+Na K706 ukazuje Car Home napájecí napětí vedle Wi-Fi. Pro rychlost používá GPS a po kalibraci může při výpadku GPS zobrazit přepočtenou rychlost z CANBUSu. [Dokumentace CANBUS pro K706 a Nissan Juke](docs/k706-canbus.md) popisuje ověřené zdroje, formát dat a nastavení sdílení rychlosti.
+
+## Vestavěné FM rádio
+
+[Dokumentace FM rádia na K706](docs/k706-fm-radio.md) popisuje čtení frekvence a názvu stanice, příkazy ladění a odkazuje na referenční APK z jednotky.
 
 ## Build a vydání
 
-Každý push do `main` spustí `.github/workflows/release.yml`: sestaví podepsané APK, nastaví `versionCode` na číslo běhu a zveřejní ho v [Releases](https://github.com/pkejval/car-home/releases) jako `car-home-<versionCode>.apk`. Aplikace se aktualizuje z webového ovládání („Aktualizovat z GitHubu“) nebo nahráním APK. Stejně jako u tv-kiosek musí mít repozitář secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`; aktualizace se nainstaluje jen přes APK podepsané stejným klíčem.
+Push do `main` spustí `.github/workflows/release.yml`, pokud obsahuje i jiné soubory než Markdown. Workflow sestaví podepsané APK, nastaví `versionCode` na číslo běhu a zveřejní ho v [Releases](https://github.com/pkejval/car-home/releases) jako `car-home-<versionCode>.apk`. Aplikace se aktualizuje z webového ovládání („Aktualizovat z GitHubu“) nebo nahráním APK. Stejně jako u tv-kiosek musí mít repozitář secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`; aktualizace se nainstaluje jen přes APK podepsané stejným klíčem.
 
 Lokální ladění: JDK 17+, Android SDK (platforma 36) a Gradle 9.3.1, `gradle assembleDebug`, potom `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
 

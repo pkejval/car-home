@@ -75,6 +75,18 @@ final class Prefs {
 
     static void setBootRetry(Context c, boolean on) { sp(c).edit().putBoolean("bootRetry", on).apply(); }
 
+    static float vehicleSpeedFactor(Context c) {
+        return sp(c).getFloat("qfJukeSpeedFactor", Float.NaN);
+    }
+
+    static void saveVehicleSpeedFactor(Context c, float factor) {
+        SharedPreferences prefs = sp(c);
+        float saved = prefs.getFloat("qfJukeSpeedFactor", Float.NaN);
+        if (Float.isNaN(saved) || Math.abs(saved - factor) >= 0.003f) {
+            prefs.edit().putFloat("qfJukeSpeedFactor", factor).apply();
+        }
+    }
+
     /** Backlight in percent at full night; 15 % by default. */
     static int minBrightness(Context c) { return sp(c).getInt("minBrightness", 15); }
 

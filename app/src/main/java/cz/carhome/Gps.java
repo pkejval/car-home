@@ -59,15 +59,20 @@ final class Gps implements LocationListener {
         float kmh = location.hasSpeed() ? location.getSpeed() * 3.6f : Float.NaN;
         if (Float.isNaN(kmh)) {
             smooth = Float.NaN;
-            CarData.setSpeed(kmh);
         } else {
             // Standing still, GPS reports a few km/h of noise. Between fixes the reading jitters by a
             // km/h or two: average it, but follow real braking and acceleration at once.
             float raw = kmh < 2f ? 0f : kmh;
             smooth = Float.isNaN(smooth) || Math.abs(raw - smooth) > 10f || (raw == 0f && smooth < 6f)
                     ? raw : smooth + (raw - smooth) * 0.5f;
-            CarData.setSpeed(smooth);
         }
+        boolean hasAccuracy = location.hasSpeedAccuracy();
+        boolean accurate = hasAccuracy && location.getSpeedAccuracyMetersPerSecond() <= 1f
+                && !location.isFromMockProvider();
+        long at = location.getElapsedRealtimeNanos() / 1_000_000L;
+        float factor = CarData.setGpsSpeed(smooth, accurate ? kmh : Float.NaN, at,
+                !hasAccuracy || accurate);
+        if (!Float.isNaN(factor)) Prefs.saveVehicleSpeedFactor(app, factor);
         Place.update(app, location);
         Runnable change = onFix;
         if (change != null) change.run();
