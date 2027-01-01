@@ -45,16 +45,11 @@ final class QfSpeed extends BroadcastReceiver {
         if (!registered || !ACTION.equals(intent.getAction())) return;
         if (Settings.System.getInt(context.getContentResolver(), "KeyGotSpeedDataFromCanbox", 0) == 0) return;
         if (Settings.System.getInt(context.getContentResolver(), "KeyGotSpeedDataFromOdb", 0) != 0) return;
-        int kmh = decodeSpeed(intent.getByteArrayExtra(EXTRA));
+        byte[] record = intent.getByteArrayExtra(EXTRA);
+        int kmh = VehicleRecord.speed(record);
         if (kmh < 0) return;
+        CarData.vehicleRecord = record;
         CarData.setVehicleSpeed(kmh, SystemClock.elapsedRealtime());
         onSpeed.run();
-    }
-
-    /** QF re-packs Raise data as a 79-byte car-body record with a big-endian speed field. */
-    static int decodeSpeed(byte[] data) {
-        if (data == null || data.length != 79 || data[0] != 0x2e || data[1] != 0x02) return -1;
-        int speed = (data[7] & 0xff) << 8 | (data[8] & 0xff);
-        return speed <= 250 ? speed : -1;
     }
 }

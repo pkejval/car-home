@@ -16,10 +16,20 @@ public final class BootReceiver extends BroadcastReceiver {
     /** Puts the dashboard in front, and again later: the unit's radio or launcher starts after us and covers it. */
     static void bringHome(Context context) {
         Context app = context.getApplicationContext();
+        bring(app, () -> startHome(app));
+    }
+
+    /** The same for another app: the navigation that was in front before sleep. */
+    static void bring(Context context, Intent intent) {
+        Context app = context.getApplicationContext();
+        bring(app, () -> app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+    }
+
+    private static void bring(Context app, Runnable show) {
         cancelBringHome();
-        startHome(app);
+        show.run();
         if (!Prefs.bootRetry(app)) return;
-        pending = () -> startHome(app);
+        pending = show;
         for (long delay : new long[]{3_000, 8_000, 15_000}) HANDLER.postDelayed(pending, delay);
     }
 

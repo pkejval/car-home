@@ -19,7 +19,7 @@ import android.util.Log;
 final class Brightness {
     enum Mode { AUTO, DAY, NIGHT }
 
-    private static final long PERIOD_MS = 15_000;
+    private static final long PERIOD_MS = 5_000;   // headlights in a tunnel should not wait longer
     /** Daylight share while the lights are on: dim, but not as dark as the deep of night. */
     private static final float LIGHTS_ON = 0.2f;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -33,6 +33,7 @@ final class Brightness {
     private static final Runnable TICK = new Runnable() {
         @Override public void run() {
             update();
+            readHeadlights();
             MAIN.postDelayed(this, PERIOD_MS);
         }
     };
@@ -60,6 +61,20 @@ final class Brightness {
 
     /** True when the app may change the system brightness (user granted "Modify system settings"). */
     static boolean canWriteSystem(Context context) { return Settings.System.canWrite(context); }
+
+    /** Only a unit with the vendor's MCU service has the property; elsewhere nothing is spawned. */
+    private static void readHeadlights() {
+        if (!QfRadio.available(app)) return;
+        new Thread(() -> {
+            String value = QfProperty.get("sys.qf.vehicle.headlight_state");
+            boolean on = "true".equals(value) || "1".equals(value);
+            MAIN.post(() -> {
+                if (on == CarData.headlights) return;
+                CarData.headlights = on;
+                update();
+            });
+        }, "headlights").start();
+    }
 
     private static void update() {
         Mode mode = Prefs.brightnessMode(app);

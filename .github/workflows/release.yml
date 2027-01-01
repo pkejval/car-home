@@ -32,6 +32,12 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
+      - name: Test
+        run: |
+          src=app/src/main/java/cz/carhome
+          javac -d "$RUNNER_TEMP/tests" $src/SpeedCalibration.java $src/TunerReport.java $src/VehicleRecord.java tests/Tests.java
+          java -ea -cp "$RUNNER_TEMP/tests" cz.carhome.Tests
+
       - name: Restore release keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}

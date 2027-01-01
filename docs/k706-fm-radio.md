@@ -59,3 +59,7 @@ adb -s "$RADIO" shell dumpsys activity broadcasts | grep -F 'com.qf.radio.update
 - Registrace: `McuManager.RPC_RequestMcuInfoChangedListener(McuListener)` a transakce `1001` s názvem balíčku.
 - Povely: `RPC_SendMcuMsgData(0xA0, data, 3)`. Ladění `00 hi lo` (setiny MHz), vyhledávání dolů `01 00 00`, nahoru `02 00 00`.
 - Zprávy (první bajt je typ): `B0` příznaky (bit 0 auto-scan, bit 3 vyhledávání, bit 4 stereo), `B1` pásmo, předvolba, frekvence a šest předvoleb, `B6` osm znaků názvu stanice z RDS, `B7` RDS RadioText (poslední dva bajty k textu nepatří).
+
+- Zpráva `B3`: bit 0 zapnuté alternativní frekvence (AF), bit 1 dopravní hlášení (TA). Povel `11 00 00` AF přepíná. Car Home ho pošle, když se hlášený stav liší od volby řidiče.
+- Ztlumení: `TunerManagerForExt.setMute` v aplikaci výrobce nic nedělá, Car Home proto ztlumuje hlasitost médií. Na jednotce neověřeno.
+- Zvuk: aplikace výrobce si v `FmService.enableFmAudio` sama zřizuje zvukovou cestu. Běžná aplikace to udělat nemůže. Zda ji tato jednotka potřebuje, ukáže až zkouška.

@@ -25,6 +25,8 @@ public final class RadioActivity extends Activity {
     private TextView song;
     private TextView status;
     private TextView save;
+    private TextView mute;
+    private TextView follow;
     private LinearLayout tiles;
 
     @Override protected void onCreate(Bundle state) {
@@ -91,6 +93,10 @@ public final class RadioActivity extends Activity {
         status = text("", 18, Ui.MUTED);
         status.setGravity(Gravity.START);
         foot.addView(status, new LinearLayout.LayoutParams(0, WRAP, 1f));
+        mute = footer("", v -> QfRadio.setMuted(!QfRadio.muted()));
+        foot.addView(mute);
+        follow = footer("", v -> QfRadio.toggleAlternatives());
+        foot.addView(follow);
         TextView vendor = text("Rádio výrobce", 24, Ui.MUTED);
         vendor.setPadding(px(20), px(14), 0, px(4));
         vendor.setOnClickListener(v -> {
@@ -136,7 +142,19 @@ public final class RadioActivity extends Activity {
             p.rightMargin = px(12);
             tiles.addView(tile, p);
         }
+        mute.setText(QfRadio.muted() ? "Zapnout zvuk" : "Ztlumit");
+        mute.setTextColor(QfRadio.muted() ? Ui.YELLOW : Ui.MUTED);
+        boolean af = QfRadio.alternativeFrequencies == null ? Prefs.radioAlternatives(this) : QfRadio.alternativeFrequencies;
+        follow.setText(af ? "Přelaďování: ANO" : "Přelaďování: NE");
         status.setText(QfRadio.status + (QfRadio.stereo ? "  ·  stereo" : ""));
+    }
+
+    private TextView footer(String label, View.OnClickListener click) {
+        TextView t = text(label, 24, Ui.MUTED);
+        t.setPadding(px(20), px(14), px(20), px(4));
+        t.setOnClickListener(click);
+        Ui.pressable(t);
+        return t;
     }
 
     private void step(int delta) {

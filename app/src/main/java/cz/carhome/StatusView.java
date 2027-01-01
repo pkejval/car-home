@@ -17,10 +17,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 
 /**
  * The slim status line shows network strength and the vehicle supply voltage when available.
@@ -127,20 +123,11 @@ final class StatusView extends View {
 
     /** QF exposes the supply voltage in tenths of a volt, outside the Android battery API. */
     private static float readQfVoltageProperty() {
-        Process process = null;
         try {
-            process = new ProcessBuilder("/system/bin/getprop", QF_VOLTAGE_PROPERTY).start();
-            try (BufferedReader reader = new BufferedReader(
-                    new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-                String value = reader.readLine();
-                if (value == null || value.isEmpty()) return Float.NaN;
-                int tenths = Integer.parseInt(value.trim());
-                return tenths >= 80 && tenths <= 170 ? tenths / 10f : Float.NaN;
-            }
-        } catch (IOException | NumberFormatException | SecurityException e) {
+            int tenths = Integer.parseInt(QfProperty.get(QF_VOLTAGE_PROPERTY));
+            return tenths >= 80 && tenths <= 170 ? tenths / 10f : Float.NaN;
+        } catch (NumberFormatException e) {
             return Float.NaN;
-        } finally {
-            if (process != null) process.destroy();
         }
     }
 

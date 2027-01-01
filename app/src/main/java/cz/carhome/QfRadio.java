@@ -13,12 +13,14 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.Parcel;
+import android.os.SystemClock;
 import android.util.Log;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
-import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -30,7 +32,9 @@ import java.util.Locale;
 final class QfRadio {
     static final String VENDOR_PACKAGE = "com.android.fmradio.ext";
     private static final int CMD_TUNER = 0xA0;
-    private static final int PRESETS = 6;
+    private static final int PRESETS = TunerReport.PRESETS;
+    private static final int REPORTS_KEPT = 60;
+    private static final ArrayDeque<String> REPORTS = new ArrayDeque<>();
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static Object manager;
@@ -47,6 +51,9 @@ final class QfRadio {
     static String text = "";
     static boolean stereo;
     static boolean searching;
+    /** As the tuner reports it; null until it has. */
+    static Boolean alternativeFrequencies;
+    private static boolean alternativeFrequenciesAsked;
     /** Why the tuner is unreachable, or what last arrived from it; for the screen's status line. */
     static String status = "";
     static Runnable onChange;
@@ -75,7 +82,7 @@ final class QfRadio {
                             case "onMcuInfoChanged":
                                 byte[] data = (byte[]) args[0];
                                 // The MCU reports the whole car here; only the tuner's reports go further.
-                                if (data != null && data.length >= 2 && isTunerReport(data[0] & 0xff)) {
+                                if (TunerReport.isTuner(data)) {
                                     byte[] copy = data.clone();
                                     MAIN.post(() -> receive(copy));
                                 }
@@ -131,18 +138,19 @@ final class QfRadio {
             session.setCallback(new MediaSession.Callback() {
                 @Override public void onSkipToNext() { step(1); }
                 @Override public void onSkipToPrevious() { step(-1); }
+                @Override public void onPlay() { setMuted(false); }
+                @Override public void onPause() { setMuted(true); }
             }, MAIN);
-            session.setPlaybackState(new PlaybackState.Builder()
-                    .setActions(PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS)
-                    .setState(PlaybackState.STATE_PLAYING, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f)
-                    .build());
             focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(attributes)
                     .setOnAudioFocusChangeListener(change -> {
-                        if (change == AudioManager.AUDIOFOCUS_LOSS) session.setActive(false);
+                        if (change != AudioManager.AUDIOFOCUS_LOSS) return;
+                        if (muted()) setMuted(false);   // whoever took over must be heard
+                        session.setActive(false);
                     }, MAIN).build();
         }
         app.getSystemService(AudioManager.class).requestAudioFocus(focus);
         session.setActive(true);
+        playbackState(muted());
         describe();
         playSilence(attributes);
     }
@@ -217,34 +225,38 @@ final class QfRadio {
         }
     }
 
-    private static boolean isTunerReport(int type) {
-        return type == 0xB0 || type == 0xB1 || type == 0xB6 || type == 0xB7;
-    }
-
     /** Reports start with their type byte. They repeat, so only a change reaches the screen and the session. */
     private static void receive(byte[] d) {
+        log(d);
         String before = state();
         switch (d[0] & 0xff) {
-            case 0xB0: // flags: bit 0 auto-scan, bit 3 seek, bit 4 stereo
-                searching = (d[1] & 0x09) != 0;
-                stereo = (d[1] & 0x10) != 0;
+            case TunerReport.FLAGS:
+                searching = TunerReport.searching(d);
+                stereo = TunerReport.stereo(d);
                 break;
-            case 0xB1: // band, preset index, current frequency, then six presets, all big-endian
-                if (d.length < 5 + 2 * PRESETS) return;
-                int now = word(d, 3);
-                if (now != frequency) show(now);
-                for (int i = 0; i < PRESETS; i++) presets[i] = word(d, 5 + 2 * i);
+            case TunerReport.BAND:
+                int[] band = TunerReport.band(d);
+                if (band == null) return;
+                if (band[0] != frequency) show(band[0]);
+                System.arraycopy(band, 1, presets, 0, PRESETS);
                 break;
-            case 0xB6: // RDS station name, eight characters
-                if (d.length < 9) return;
-                String ps = clean(d, 8);
+            case TunerReport.RDS:
+                alternativeFrequencies = TunerReport.alternativeFrequencies(d);
+                // Ask once for what the driver wants, so a tuner that ignores it is not toggled for ever.
+                if (!alternativeFrequenciesAsked && alternativeFrequencies != Prefs.radioAlternatives(app)) {
+                    alternativeFrequenciesAsked = true;
+                    command(0x11, 0, 0);
+                }
+                break;
+            case TunerReport.NAME:
+                String ps = TunerReport.name(d);
                 if (ps.isEmpty() || searching) return;
                 name = ps;
                 Prefs.setStationName(app, frequency, ps);
                 break;
-            case 0xB7: // RDS radio text, followed by two bytes that are not part of it
-                if (d.length < 4 || searching) return;
-                text = clean(d, d.length - 3);
+            case TunerReport.TEXT:
+                if (searching) return;
+                text = TunerReport.text(d);
                 break;
             default:
                 return;
@@ -253,8 +265,52 @@ final class QfRadio {
         if (!state().equals(before)) changed();
     }
 
+    /** The driver's choice to follow stations to their other frequencies; the command only toggles. */
+    static void toggleAlternatives() {
+        boolean wanted = alternativeFrequencies == null ? !Prefs.radioAlternatives(app) : !alternativeFrequencies;
+        Prefs.setRadioAlternatives(app, wanted);
+        command(0x11, 0, 0);
+        changed();
+    }
+
+    /** The tuner has no mute of its own (the vendor app's does nothing), so the media volume is muted. */
+    static void setMuted(boolean mute) {
+        app.getSystemService(AudioManager.class).adjustStreamVolume(AudioManager.STREAM_MUSIC,
+                mute ? AudioManager.ADJUST_MUTE : AudioManager.ADJUST_UNMUTE, 0);
+        playbackState(mute);
+        changed();
+    }
+
+    static boolean muted() {
+        return app != null && app.getSystemService(AudioManager.class).isStreamMute(AudioManager.STREAM_MUSIC);
+    }
+
+    private static void playbackState(boolean paused) {
+        if (session == null) return;
+        session.setPlaybackState(new PlaybackState.Builder()
+                .setActions(PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS
+                        | PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE)
+                .setState(paused ? PlaybackState.STATE_PAUSED : PlaybackState.STATE_PLAYING,
+                        PlaybackState.PLAYBACK_POSITION_UNKNOWN, paused ? 0f : 1f)
+                .build());
+    }
+
+    private static void log(byte[] d) {
+        synchronized (REPORTS) {
+            if (REPORTS.size() >= REPORTS_KEPT) REPORTS.removeFirst();
+            REPORTS.add(SystemClock.elapsedRealtime() / 1000 + " " + VehicleRecord.hex(d));
+        }
+    }
+
+    /** The last tuner reports with their time in seconds since boot, for the web administration. */
+    static List<String> reports() {
+        synchronized (REPORTS) {
+            return new ArrayList<>(REPORTS);
+        }
+    }
+
     private static String state() {
-        return frequency + "|" + searching + stereo + "|" + name + "|" + text + "|" + Arrays.toString(presets) + status;
+        return frequency + "|" + searching + stereo + "|" + name + "|" + text + "|" + alternativeFrequencies + Arrays.toString(presets) + status;
     }
 
     private static void show(int hundredths) {
@@ -263,12 +319,6 @@ final class QfRadio {
         text = "";
         Prefs.setRadioFrequency(app, hundredths);
     }
-
-    private static String clean(byte[] d, int length) {
-        return new String(d, 1, length, StandardCharsets.UTF_8).replaceAll("\\p{Cntrl}+", " ").trim();
-    }
-
-    private static int word(byte[] d, int at) { return (d[at] & 0xff) << 8 | (d[at + 1] & 0xff); }
 
     private static void changed() {
         describe();

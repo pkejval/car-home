@@ -73,6 +73,10 @@ final class Prefs {
 
     static String noted(Context c, String event) { return sp(c).getString("note." + event, "nikdy"); }
 
+    static boolean radioAlternatives(Context c) { return sp(c).getBoolean("radioAlternatives", true); }
+
+    static void setRadioAlternatives(Context c, boolean on) { sp(c).edit().putBoolean("radioAlternatives", on).apply(); }
+
     static int radioFrequency(Context c) { return sp(c).getInt("radioFrequency", 0); }
 
     static void setRadioFrequency(Context c, int hundredths) { sp(c).edit().putInt("radioFrequency", hundredths).apply(); }

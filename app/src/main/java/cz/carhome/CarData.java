@@ -20,7 +20,10 @@ final class CarData {
     private static float vehicleKmh = Float.NaN;
     private static long vehicleAt;
 
-    /** Headlights on; set by a CAN reader, which dims the screen. Until one exists it stays false. */
+    /** The car's last shared record, as received, for working out what else it carries. */
+    static volatile byte[] vehicleRecord;
+
+    /** Headlights on, as the unit reports them; the screen dims. */
     static volatile boolean headlights;
 
     /** Battery voltage in volts, NaN until a CAN reader supplies it; the status line shows it then. */
