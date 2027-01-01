@@ -35,6 +35,7 @@ final class StatusView extends View {
     private float qfVolts = Float.NaN;
     private boolean voltageReceiverRegistered;
     private boolean voltageReadPending;
+    private int ticks;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF arc = new RectF();
@@ -139,6 +140,8 @@ final class StatusView extends View {
         Intent battery = context.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         int mv = battery == null ? 0 : battery.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0);
         batteryVolts = mv >= 8000 && mv <= 17000 ? mv / 1000f : Float.NaN;
+        // The unit does not always announce a new supply voltage, so look now and then as well.
+        if (voltageReceiverRegistered && ++ticks % 5 == 0) readQfVoltage();
         invalidate();
     }
 

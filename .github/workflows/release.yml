@@ -35,7 +35,7 @@ jobs:
       - name: Test
         run: |
           src=app/src/main/java/cz/carhome
-          javac -d "$RUNNER_TEMP/tests" $src/SpeedCalibration.java $src/TunerReport.java $src/VehicleRecord.java $src/SpeedReadout.java tests/Tests.java
+          javac -d "$RUNNER_TEMP/tests" $src/SpeedCalibration.java $src/VehicleRecord.java $src/SpeedReadout.java tests/Tests.java
           java -ea -cp "$RUNNER_TEMP/tests" cz.carhome.Tests
 
       - name: Restore release keystore

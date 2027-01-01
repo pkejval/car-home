@@ -64,7 +64,7 @@ final class Brightness {
 
     /** Only a unit with the vendor's MCU service has the property; elsewhere nothing is spawned. */
     private static void readHeadlights() {
-        if (!QfRadio.available(app)) return;
+        if (app.getSystemService("mcu_service") == null) return;
         new Thread(() -> {
             String value = QfProperty.get("sys.qf.vehicle.headlight_state");
             boolean on = "true".equals(value) || "1".equals(value);

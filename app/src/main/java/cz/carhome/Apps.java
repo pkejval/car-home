@@ -23,11 +23,6 @@ final class Apps {
     }
 
     static boolean launch(Context c, String pkg) {
-        // Our own screen stands in for the unit's FM app wherever the tuner is reachable.
-        if (QfRadio.VENDOR_PACKAGE.equals(pkg) && QfRadio.available(c)) {
-            c.startActivity(new Intent(c, RadioActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            return true;
-        }
         Intent intent = c.getPackageManager().getLaunchIntentForPackage(pkg);
         if (intent == null) return false;
         c.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));

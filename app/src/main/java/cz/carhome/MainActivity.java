@@ -52,7 +52,6 @@ public final class MainActivity extends Activity {
     private StageView stage;
     private SpeedView speed;
     private LinearLayout dock;
-    private int podSize = 92, podGap = 14;
     private View mediaStrip;
     private TextView mediaTitle, weatherTemp, weatherText;
     private WeatherIcon weatherIcon;
@@ -312,17 +311,13 @@ public final class MainActivity extends Activity {
     // ---- state -----------------------------------------------------------------------------
 
     /**
-     * Pinned apps, then the radio and all-apps buttons. Holding the latter switches to ordering: every app
+     * Pinned apps, then the all-apps button. Holding that button switches to ordering: every app
      * gets an up and a down arrow right next to it, and the button turns into a tick that ends it.
      */
     private void buildDock() {
         dock.removeAllViews();
         dock.getLayoutParams().width = editing ? ViewGroup.LayoutParams.WRAP_CONTENT : px(92);
         List<String> pins = Prefs.pins(this);
-        // With every pin taken the two fixed buttons no longer fit at full size.
-        boolean full = pins.size() >= Prefs.MAX_PINS;
-        podSize = full ? 84 : 92;
-        podGap = full ? 10 : 14;
         for (int i = 0; i < pins.size(); i++) {
             String pkg = pins.get(i);
             try {
@@ -343,13 +338,6 @@ public final class MainActivity extends Activity {
             }
         }
         dock.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
-        IconButton radio = new IconButton(this, IconButton.Kind.RADIO, YELLOW);
-        radio.setBackground(flat(26, CARD));
-        radio.setContentDescription("Rádio");
-        radio.setOnClickListener(v -> startActivity(new Intent(this, RadioActivity.class)));
-        LinearLayout radioRow = new LinearLayout(this);
-        radioRow.addView(pod(radio));
-        addDockItem(radioRow);
         IconButton all = new IconButton(this, editing ? IconButton.Kind.CHECK : IconButton.Kind.GRID, BLACK);
         all.setBackground(flat(26, YELLOW));
         all.setOnClickListener(v -> {
@@ -369,18 +357,18 @@ public final class MainActivity extends Activity {
         buildDock();
     }
 
-    /** A rounded pod, 92 px or a little less when the dock is full; the icon keeps a margin inside it. */
+    /** A 92 px rounded pod; the icon keeps a margin inside it. */
     private View pod(View item) {
         Ui.pressable(item);
         item.setPadding(px(14), px(14), px(14), px(14));
-        item.setLayoutParams(new LinearLayout.LayoutParams(px(podSize), px(podSize)));
+        item.setLayoutParams(new LinearLayout.LayoutParams(px(92), px(92)));
         return item;
     }
 
     private View arrow(IconButton.Kind kind, String pkg, int delta, boolean enabled) {
         IconButton b = new IconButton(this, kind, YELLOW);
         b.setBackground(flat(22, 0xFF26282E));
-        b.setPadding(px(14), px(22), px(14), px(22));
+        b.setPadding(px(14), px(26), px(14), px(26));
         b.setAlpha(enabled ? 1f : 0.25f);
         if (enabled) {
             Ui.pressable(b);
@@ -389,7 +377,7 @@ public final class MainActivity extends Activity {
                 buildDock();
             });
         }
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(70), px(podSize));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(70), px(92));
         lp.leftMargin = px(10);
         b.setLayoutParams(lp);
         return b;
@@ -397,7 +385,7 @@ public final class MainActivity extends Activity {
 
     private void addDockItem(View item) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = px(podGap);
+        lp.bottomMargin = px(14);
         dock.addView(item, lp);
     }
     private void updateMedia() {

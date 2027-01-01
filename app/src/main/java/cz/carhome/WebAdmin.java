@@ -175,7 +175,6 @@ public final class WebAdmin {
         byte[] record = CarData.vehicleRecord;
         state.put("vehicleRecord", record == null ? JSONObject.NULL : VehicleRecord.hex(record));
         state.put("headlights", CarData.headlights);
-        state.put("tunerReports", new org.json.JSONArray(QfRadio.reports()));
         JSONObject extras = new JSONObject();
         synchronized (CarData.extras) {
             for (Map.Entry<String, String> e : CarData.extras.entrySet()) extras.put(e.getKey(), e.getValue());

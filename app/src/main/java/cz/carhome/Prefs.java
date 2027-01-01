@@ -2,7 +2,6 @@ package cz.carhome;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import java.util.Collections;
 import android.text.TextUtils;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -72,37 +71,6 @@ final class Prefs {
     }
 
     static String noted(Context c, String event) { return sp(c).getString("note." + event, "nikdy"); }
-
-    static boolean radioAlternatives(Context c) { return sp(c).getBoolean("radioAlternatives", true); }
-
-    static void setRadioAlternatives(Context c, boolean on) { sp(c).edit().putBoolean("radioAlternatives", on).apply(); }
-
-    static int radioFrequency(Context c) { return sp(c).getInt("radioFrequency", 0); }
-
-    static void setRadioFrequency(Context c, int hundredths) { sp(c).edit().putInt("radioFrequency", hundredths).apply(); }
-
-    /** RDS names heard so far, so presets can show them before the tuner visits them again. */
-    static String stationName(Context c, int hundredths) { return sp(c).getString("station." + hundredths, ""); }
-
-    static void setStationName(Context c, int hundredths, String name) {
-        sp(c).edit().putString("station." + hundredths, name).apply();
-    }
-
-    /** Frequencies the driver saved, lowest first. */
-    static List<Integer> favouriteStations(Context c) {
-        List<Integer> list = new ArrayList<>();
-        for (String f : sp(c).getString("favourites", "").split(",")) {
-            if (!f.isEmpty()) list.add(Integer.parseInt(f));
-        }
-        return list;
-    }
-
-    static void toggleFavouriteStation(Context c, int hundredths) {
-        List<Integer> list = favouriteStations(c);
-        if (!list.remove(Integer.valueOf(hundredths))) list.add(hundredths);
-        Collections.sort(list);
-        sp(c).edit().putString("favourites", TextUtils.join(",", list)).apply();
-    }
 
     static boolean bootRetry(Context c) { return sp(c).getBoolean("bootRetry", true); }
 

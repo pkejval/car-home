@@ -4,7 +4,6 @@ package cz.carhome;
 public final class Tests {
     public static void main(String[] args) {
         calibration();
-        tuner();
         vehicle();
         readout();
         System.out.println("OK");
@@ -34,27 +33,6 @@ public final class Tests {
         SpeedCalibration wrong = new SpeedCalibration();
         wrong.restore(2f);
         check(Float.isNaN(wrong.factor()), "an implausible saved factor is refused");
-    }
-
-    private static void tuner() {
-        check(TunerReport.isTuner(new byte[]{(byte) 0xB1, 0}), "band report");
-        check(!TunerReport.isTuner(new byte[]{0x22, 0}), "the car's other reports are left out");
-        check(!TunerReport.isTuner(new byte[]{(byte) 0xB1}), "a bare type byte");
-        byte[] flags = {(byte) 0xB0, 0x18};
-        check(TunerReport.searching(flags) && TunerReport.stereo(flags), "flags");
-        check(TunerReport.alternativeFrequencies(new byte[]{(byte) 0xB3, 1}), "AF on");
-        byte[] band = new byte[17];
-        band[0] = (byte) 0xB1;
-        band[3] = 0x24;
-        band[4] = 0x7c;
-        band[15] = 0x27;
-        band[16] = (byte) 0x88;
-        int[] decoded = TunerReport.band(band);
-        check(decoded[0] == 9340 && decoded[6] == 10120, "frequency and last preset");
-        check(TunerReport.band(new byte[10]) == null, "a short band report");
-        byte[] name = "?IMPULS  ".getBytes();
-        check(TunerReport.name(name).equals("IMPULS"), "station name");
-        check(TunerReport.text("?Song\u0000\u0000".getBytes()).equals("Song"), "radio text without the trailer");
     }
 
     private static void readout() {
