@@ -6,6 +6,7 @@ public final class Tests {
         calibration();
         tuner();
         vehicle();
+        readout();
         System.out.println("OK");
     }
 
@@ -54,6 +55,18 @@ public final class Tests {
         byte[] name = "?IMPULS  ".getBytes();
         check(TunerReport.name(name).equals("IMPULS"), "station name");
         check(TunerReport.text("?Song\u0000\u0000".getBytes()).equals("Song"), "radio text without the trailer");
+    }
+
+    private static void readout() {
+        SpeedReadout r = new SpeedReadout();
+        check(r.update(49.4f, 0) == 49, "first reading");
+        check(r.update(49.6f, 2000) == 49, "no flipping around a half");
+        check(r.update(49.9f, 3000) == 50, "a real change shows");
+        check(r.update(48.9f, 3500) == 50, "one step waits");
+        check(r.update(48.9f, 3900) == 49, "then shows");
+        check(r.update(60f, 4300) == 60, "a jump is not held back long");
+        r.reset();
+        check(r.update(30f, 4301) == 30, "after a gap");
     }
 
     private static void vehicle() {

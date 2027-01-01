@@ -44,6 +44,7 @@ final class SpeedView extends View {
     private int lit = -1;
     private float target, shown;
     private boolean known;
+    private final SpeedReadout readout = new SpeedReadout();
 
     SpeedView(Context context) {
         super(context);
@@ -88,6 +89,7 @@ final class SpeedView extends View {
     void setSpeed(float kmh) {
         known = !Float.isNaN(kmh);
         target = known ? kmh : 0f;
+        if (!known) readout.reset();
         invalidate();
     }
 
@@ -105,7 +107,7 @@ final class SpeedView extends View {
         }
 
         number.setColor(known ? 0xFFFFFFFF : 0xFF34353B);
-        c.drawText(known ? Integer.toString(Math.round(shown)) : "--", CX - 30f, 306f, number);   // the slant pushes the digits right; pull them back to the ring's centre
+        c.drawText(known ? Integer.toString(readout.update(target, SystemClock.uptimeMillis())) : "--", CX - 30f, 306f, number);   // the slant pushes the digits right; pull them back to the ring's centre
         // The number alone says km/h; only a missing GPS needs a word.
         unit.setColor(DIM);
         if (!known) c.drawText("BEZ GPS", CX, 354f, unit);
